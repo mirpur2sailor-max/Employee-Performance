@@ -50,6 +50,7 @@ const dig=s=>s.replace(/\d+/g,x=>x.length>=6?x:x.replace(/[0-9]/g,c=>DIG[c]));
 const WDS={Sat:'শনি',Sun:'রবি',Mon:'সোম',Tue:'মঙ্গল',Wed:'বুধ',Thu:'বৃহ',Fri:'শুক্র'};
 const mon=s=>s.replace(/\b(Sat|Sun|Mon|Tue|Wed|Thu|Fri)\b/g,m=>WDS[m]).replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g,m=>MON[m]);
 Object.assign(D,{
+'Yesterday':'গতকাল','Latest day':'সর্বশেষ দিন','Day off':'ছুটির দিন','Yesterday (T/A)':'গতকাল (টার্গেট/অর্জন)','Latest day (T/A)':'সর্বশেষ দিন (টার্গেট/অর্জন)',
 'With resigned staff':'রিজাইন করা স্টাফসহ','Staff who have resigned are shown together in one row so the totals still match. Tick "With resigned staff" to list each person.':'রিজাইন করা স্টাফদের এক সারিতে একসাথে দেখানো হয়েছে, যাতে মোট মিলে যায়। প্রত্যেককে আলাদা দেখতে "রিজাইন করা স্টাফসহ" টিক দিন।',
 'Coaching':'কোচিং','Delete':'মুছে ফেলুন','Explanation deleted.':'জবাবদিহিতা মুছে ফেলা হয়েছে।','▸ Show list':'▸ তালিকা দেখুন','▾ Hide list':'▾ তালিকা লুকান','Resigned staff':'রিজাইন করা স্টাফ',
 'Permanent':'পার্মানেন্ট','Package':'প্যাকেজ','Day-by-day performance':'দিনভিত্তিক পারফরম্যান্স','My report':'আমার রিপোর্ট','Guidance for this period':'এই সময়ের জন্য পরামর্শ',
@@ -64,6 +65,8 @@ Object.assign(D,{
 'Big Basket tab: own invoices by bill size':'বিগ বাস্কেট ট্যাব: নিজের বিল সাইজ অনুযায়ী ইনভয়েস','Coaching tab: own guidance and weekly trend':'কোচিং ট্যাব: নিজের পরামর্শ ও সাপ্তাহিক ধারা','Reports tab: download own report (Excel / PDF)':'রিপোর্ট ট্যাব: নিজের রিপোর্ট ডাউনলোড (Excel / PDF)'
 });
 const P=[
+[/^Yesterday · (.+)$/,m=>`গতকাল · ${m[1]}`],[/^Latest day · (.+)$/,m=>`সর্বশেষ দিন · ${m[1]}`],[/^My target today · (.+)$/,m=>`আজ আমার টার্গেট · ${m[1]}`],
+[/^outlet target · (\d+) staff on duty$/,m=>`আউটলেট টার্গেট · ${m[1]} জন ডিউটিতে`],
 [/^(.+?) – (.+?) · scroll left for past days, right for upcoming targets$/,m=>`${m[1]} – ${m[2]} · আগের দিন দেখতে বামে, সামনের টার্গেট দেখতে ডানে স্ক্রল করুন`],
 [/^(.+?) – (.+?) · scroll left for past days$/,m=>`${m[1]} – ${m[2]} · আগের দিন দেখতে বামে স্ক্রল করুন`],
 [/^Resigned staff \((\d+)\)$/,m=>`রিজাইন করা স্টাফ (${m[1]})`],

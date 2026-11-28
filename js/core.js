@@ -134,7 +134,12 @@ function setPeriod(key,silent){
   else {from=S.period.from||mk(A)+'-01';to=S.period.to||A}
   S.period={key,from,to};if(!silent)schedule();
 }
-function periodLabel(p=S.period){const lab={today:'Today',week:'This week',month:'This month',lastmonth:'Last month',quarter:'This quarter',fy:fyLabel(S.asOf),custom:'Custom'}[p.key];return `${lab} · ${p.from===p.to?dLabelY(p.from):dLabel(p.from)+' – '+dLabelY(clipTo(p.to))}`}
+/* the sales file normally runs to yesterday, so the latest sales day is named for what it is */
+function lastDayLabel(){const t=todayISO();return S.asOf===t?'Today':S.asOf===addDays(t,-1)?'Yesterday':'Latest day'}
+/* today's date when no sales have arrived for it yet (used for the "today's target" card) */
+function targetDay(){const t=todayISO();return t>S.asOf?t:null}
+function staffOnDuty(d){const dt=dayTargets(mk(d));return Object.values(dt).filter(a=>(a[+d.slice(8)]||0)>0).length}
+function periodLabel(p=S.period){const lab={today:lastDayLabel(),week:'This week',month:'This month',lastmonth:'Last month',quarter:'This quarter',fy:fyLabel(S.asOf),custom:'Custom'}[p.key];return `${lab} · ${p.from===p.to?dLabelY(p.from):dLabel(p.from)+' – '+dLabelY(clipTo(p.to))}`}
 const band=p=>{const lo=cfg().poorBelow;return p==null?{k:'na',l:'No target'}:p>=100?{k:'good',l:'On target'}:p>=lo?{k:'warn',l:'Near target'}:p>=lo*0.75?{k:'bad',l:'Below target'}:{k:'crit',l:'Critical'}};
 const pillB=p=>{const b=band(p);return html`<span class="pill ${b.k}">${b.l}</span>`};
 function expMonths(st,ref){if(!st.joining)return 12;const a=parseISO(st.joining),b=parseISO(ref);return Math.max(0,(b-a)/DAY/30.4)}

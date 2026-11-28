@@ -2,7 +2,7 @@
 const avatar=(st,cls='')=>html`<span class="av ${cls}">${st&&st.photo?html`<img src="${st.photo}" alt="">`:initials(st&&st.name)}</span>`;
 const personCell=st=>html`<div class="person">${avatar(st)}<div><b>${st.name}</b><span class="muted small">${st.id} · ${st.designation||''}</span></div></div>`;
 function periodBar(){
-  const k=S.period.key;const chips=[['today','Today'],['week','Week'],['month','Month'],['lastmonth','Last month'],['quarter','Quarter'],['fy','Year (FY)'],['custom','Custom']];
+  const k=S.period.key;const chips=[['today',lastDayLabel()],['week','Week'],['month','Month'],['lastmonth','Last month'],['quarter','Quarter'],['fy','Year (FY)'],['custom','Custom']];
   return html`<div class="card"><div class="pbar">${chips.map(([x,l])=>html`<button class="chip ${k===x?'on':''}" data-act="period" data-arg="${x}">${l}</button>`)}
    ${k==='custom'?html`<span class="row"><input type="date" id="pf" value="${S.period.from}" style="width:150px"><span class="muted">to</span><input type="date" id="pt" value="${S.period.to}" style="width:150px"><button class="btn sm pri" data-act="applyCustom">Apply</button></span>`:''}
    <span class="sp"></span><span class="muted small">${periodLabel()} · sales data up to ${dLabelY(S.asOf)}</span></div></div>`;
@@ -74,7 +74,7 @@ function viewOverview(o={outlet:true,board:true}){
   const mm=mk(S.asOf);const fullT=outletMonthTarget(mm),mAch=outletMetrics(mm+'-01',S.asOf).ach;
   const left=+monthEnd(mm).slice(8)-+S.asOf.slice(8);const proj=(()=>{const dd=+S.asOf.slice(8);return dd?mAch/dd*(+monthEnd(mm).slice(8)):0})();
   const req=left>0?Math.max(0,fullT-mAch)/left:0;
-  const td=outletMetrics(S.asOf,S.asOf);
+  const td=outletMetrics(S.asOf,S.asOf);const nd=targetDay();
   const rows=staffList().map(s=>({s,m:empMetrics(s.id,from,to)})).filter(x=>x.m.target>0||x.m.ach>0).sort((a,b)=>(b.m.pct??-1)-(a.m.pct??-1));
   const secs={};rows.forEach(x=>{const k=x.s.section||'OTHERS';const o=secs[k]||(secs[k]={t:0,a:0,n:0});o.t+=x.m.target;o.a+=x.m.ach;o.n++});
   const known=rows.reduce((a,x)=>a+x.m.ach,0),unk=m.ach-known;
@@ -85,7 +85,8 @@ function viewOverview(o={outlet:true,board:true}){
    <div class="kpi"><div class="l">Status</div><div class="v" style="font-size:19px">${pillB(m.pct)}</div><div class="s">${m.target?taka(m.ach-m.target)+(m.ach>=m.target?' ahead':' behind'):''}</div></div>
    <div class="kpi"><div class="l">Invoices · Avg bill</div><div class="v">${fmt(m.inv)}</div><div class="s">${taka(m.atv)} per invoice · ${m.upt.toFixed(2)} units</div></div>
    <div class="kpi"><div class="l">Big baskets (10K+)</div><div class="v">${fmt(bb)}</div><div class="s">${m.inv?pct(bb/m.inv*100,1):'–'} of invoices</div></div>
-   <div class="kpi"><div class="l">Today · ${dLabel(S.asOf)}</div><div class="v">${taka(td.ach)}</div><div class="s">target ${taka(td.target)} · ${pct(td.pct)}</div></div>
+   <div class="kpi"><div class="l">${lastDayLabel()} · ${dLabel(S.asOf)}</div><div class="v">${taka(td.ach)}</div><div class="s">target ${taka(td.target)} · ${pct(td.pct)}</div></div>
+   ${nd?html`<div class="kpi"><div class="l">Today · ${dLabel(nd)}</div><div class="v">${taka(outletTarget(nd,nd))}</div><div class="s">outlet target · ${staffOnDuty(nd)} staff on duty</div></div>`:''}
   </div>
   <div class="card"><div class="hd"><h3>${monthLabel(mm)} outlook</h3></div><div class="kpis">
    <div><div class="lab">Month target</div><b class="num">${taka(fullT)}</b></div><div><div class="lab">Achieved so far</div><b class="num">${taka(mAch)}</b></div>
@@ -116,7 +117,7 @@ function viewTeam(){
    <select id="tsec" style="width:130px"><option value="">All sections</option>${secs.map(x=>html`<option ${f.section===x?'selected':''}>${x}</option>`)}</select>
    <select id="tst" style="width:120px">${[['active','Active'],['left','Resigned'],['all','All']].map(([v,l])=>html`<option value="${v}" ${f.status===v?'selected':''}>${l}</option>`)}</select>
    <button class="btn pri" data-act="addStaff">Add staff</button></div></div>
-  <div class="tw"><table><thead><tr>${th('name','Employee')}<th>Section</th><th class="r">Today (T/A)</th><th class="r">Period target</th>${th('ach','Achieved',1)}${th('pct','Ach %',1)}<th>Grade</th>${th('inv','Invoices',1)}<th class="r">Avg bill</th>${th('big','10K+',1)}</tr></thead><tbody>
+  <div class="tw"><table><thead><tr>${th('name','Employee')}<th>Section</th><th class="r">${lastDayLabel()} (T/A)</th><th class="r">Period target</th>${th('ach','Achieved',1)}${th('pct','Ach %',1)}<th>Grade</th>${th('inv','Invoices',1)}<th class="r">Avg bill</th>${th('big','10K+',1)}</tr></thead><tbody>
   ${rows.map(({s,m,t})=>html`<tr data-act="profile" data-arg="${s.id}" tabindex="0"><td>${personCell(s)}</td><td>${s.section||''}${isActiveNow(s)?'':html` <span class="pill mute">Resigned</span>`}</td>
    <td class="r num small">${short(t.target)} / ${short(t.ach)}</td><td class="r num">${short(m.target)}</td><td class="r num">${short(m.ach)}</td><td class="r num"><b>${pct(m.pct)}</b></td><td>${pillB(m.pct)}</td><td class="r num">${fmt(m.inv)}</td><td class="r num">${m.inv?fmt(m.atv):'–'}</td><td class="r num">${m.big}</td></tr>`)}
   ${rows.length?'':html`<tr><td colspan="10"><div class="empty">No staff match this filter.</div></td></tr>`}</tbody></table></div></div>`;

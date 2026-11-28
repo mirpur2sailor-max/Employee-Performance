@@ -171,7 +171,7 @@ function viewSettings(){
 
 /* ============ Profile drawer ============ */
 function periodRows(emp){
-  const A=S.asOf;const defs=[['Today',A,A],['This week',weekStart(A),A],['This month',mk(A)+'-01',A],['This quarter',qStart(A),A],[fyLabel(A),fyStart(A),A]];
+  const A=S.asOf;const defs=[[lastDayLabel(),A,A],['This week',weekStart(A),A],['This month',mk(A)+'-01',A],['This quarter',qStart(A),A],[fyLabel(A),fyStart(A),A]];
   return defs.map(([l,a,b])=>({l,a,b,m:empMetrics(emp,a,b)}));
 }
 function histStart(emp){
@@ -260,7 +260,8 @@ function viewEmpHome(){
   ${periodBar()}
   <div class="kpis"><div class="kpi"><div class="l">My target</div><div class="v">${taka(m.target)}</div></div><div class="kpi"><div class="l">My sales</div><div class="v">${taka(m.ach)}</div><div class="s">${pct(m.pct,1)} achieved</div></div>
    <div class="kpi"><div class="l">Status</div><div class="v" style="font-size:19px">${pillB(m.pct)}</div><div class="s">${rank&&cfg().staffSees.rank!==false?`Rank ${rank} of ${peers.length}`:''}</div></div>
-   <div class="kpi"><div class="l">Today</div><div class="v">${taka(td.ach)}</div><div class="s">target ${taka(td.target)}</div></div>
+   <div class="kpi"><div class="l">${lastDayLabel()} · ${dLabel(S.asOf)}</div><div class="v">${taka(td.ach)}</div><div class="s">target ${taka(td.target)}</div></div>
+   ${targetDay()?html`<div class="kpi"><div class="l">My target today · ${dLabel(targetDay())}</div><div class="v">${(()=>{const v=targetOf(st.id,targetDay(),targetDay());return v?taka(v):html`<span class="muted" style="font-size:16px">Day off</span>`})()}</div></div>`:''}
    <div class="kpi"><div class="l">Invoices</div><div class="v">${m.inv}</div>${cfg().staffSees.bill===false?'':html`<div class="s">avg bill ${taka(m.atv)}</div>`}</div>${cfg().staffSees.big===false?'':html`<div class="kpi"><div class="l">Big baskets (10K+)</div><div class="v">${m.big}</div></div>`}</div>
   ${perfBlock(st.id,true)}`;
 }
