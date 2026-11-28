@@ -5,6 +5,6 @@ window.APP_CONFIG = {
   supabaseKey: 'sb_publishable_G-doKjMUbdmjgH-yktj2-Q_x7SQAHef',          // the project's "anon public" key
   /* Where the sales report lives. The sales software publishes it here; the app re-reads it automatically.
      Relative path (same repository / GitHub Pages) or a full raw.githubusercontent.com URL. */
-  salesUrl: 'data/sales.csv',
+  salesUrl: 'data/sales.xlsx',
   salesRefreshMin: 10       // how often an open page checks for a newer file
 };
