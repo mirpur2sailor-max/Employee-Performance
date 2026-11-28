@@ -164,3 +164,5 @@ th.gs,td.gs{border-left:1px solid var(--line)}
 tr.aggrow td{background:var(--surface2);color:var(--muted);font-style:italic}
 .tw.rep table{border-collapse:separate;border-spacing:0}
 .tw.rep td{border-bottom:1px solid var(--line)}
+.matrix th.today,.matrix td.today{background:var(--note-bg);box-shadow:inset 1px 0 var(--bar),inset -1px 0 var(--bar)}
+.matrix th.fut{color:var(--bar)}
