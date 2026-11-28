@@ -28,7 +28,9 @@ function render(){
   $$('.tw.rep',app).forEach(el=>{if(el.scrollWidth<=el.clientWidth)return;const top=document.createElement('div');top.className='topscroll';top.innerHTML='<div></div>';top.firstChild.style.width=el.scrollWidth+'px';el.before(top);
     let lock=false;const sync=(a,b)=>()=>{if(lock)return;lock=true;b.scrollLeft=a.scrollLeft;requestAnimationFrame(()=>lock=false)};top.addEventListener('scroll',sync(top,el));el.addEventListener('scroll',sync(el,top));
     if(S.repX){el.scrollLeft=S.repX;top.scrollLeft=S.repX}el.addEventListener('scroll',()=>{S.repX=el.scrollLeft})});
-  $$('[data-hs]',app).forEach(el=>{const k=el.dataset.hs,v=S.hscroll[k];el.scrollLeft=v==null||v==='end'?el.scrollWidth:v});
+  $$('[data-hs]',app).forEach(el=>{const k=el.dataset.hs,v=S.hscroll[k];
+    if(v==null){const td=el.querySelector('[data-today]');el.scrollLeft=td?Math.max(0,td.offsetLeft+td.offsetWidth-el.clientWidth*0.7):el.scrollWidth}
+    else el.scrollLeft=v==='end'?el.scrollWidth:v});
 }
 document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.hs){S.hscroll[t.dataset.hs]=t.scrollLeft+t.clientWidth>=t.scrollWidth-4?'end':t.scrollLeft}},true);
 function openProfile(id,tab){S.hscroll={};S.drawer={emp:id,tab:tab||'perf',photo:undefined,formDraft:null};schedule()}

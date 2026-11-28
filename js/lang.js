@@ -64,6 +64,8 @@ Object.assign(D,{
 'Big Basket tab: own invoices by bill size':'বিগ বাস্কেট ট্যাব: নিজের বিল সাইজ অনুযায়ী ইনভয়েস','Coaching tab: own guidance and weekly trend':'কোচিং ট্যাব: নিজের পরামর্শ ও সাপ্তাহিক ধারা','Reports tab: download own report (Excel / PDF)':'রিপোর্ট ট্যাব: নিজের রিপোর্ট ডাউনলোড (Excel / PDF)'
 });
 const P=[
+[/^(.+?) – (.+?) · scroll left for past days, right for upcoming targets$/,m=>`${m[1]} – ${m[2]} · আগের দিন দেখতে বামে, সামনের টার্গেট দেখতে ডানে স্ক্রল করুন`],
+[/^(.+?) – (.+?) · scroll left for past days$/,m=>`${m[1]} – ${m[2]} · আগের দিন দেখতে বামে স্ক্রল করুন`],
 [/^Resigned staff \((\d+)\)$/,m=>`রিজাইন করা স্টাফ (${m[1]})`],
 [/^Period closed (৳[\d,\-]+) short of target\.$/,m=>`সময় শেষ, টার্গেট থেকে ${m[1]} কম।`],
 [/^From (.+) · scroll left for earlier days$/,m=>`${m[1]} থেকে · আগের দিন দেখতে বামে স্ক্রল করুন`],
