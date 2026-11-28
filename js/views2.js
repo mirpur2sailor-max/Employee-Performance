@@ -284,3 +284,33 @@ function viewEmpCoach(){
   return html`${periodBar()}<div class="card"><h3>Guidance for this period</h3><ul class="guide">${d.tips.map(t=>html`<li><b>${t.t}.</b> ${t.b}</li>`)}</ul></div>
   <div class="card"><h3>My weekly achievement · last 8 weeks (Sat–Fri)</h3><div class="tw"><table><thead><tr>${ws.map(w=>html`<th class="r">${dLabel(w)}</th>`)}</tr></thead><tbody><tr>${wk.map(p=>html`<td class="r"><span class="cell ${band(p).k}">${p==null?'–':Math.round(p)+'%'}</span></td>`)}</tr></tbody></table></div></div>`;
 }
+
+/* day-wise suggested share for one month, to copy into the Employee Wise Sales Target file */
+async function buildDayShareXlsx(m){
+  await loadLib(LIB.excel);const {rows,out,n}=suggestDayShares(m);const t=S.targets[m]||{};
+  const list=rows.slice().sort((a,b)=>b.pct-a.pct).map(r=>({r,s:S.staff[r.id]})).filter(x=>x.s);
+  const wb=new ExcelJS.Workbook();wb.creator=cfg().outlet;
+  const days=Array.from({length:n},(_,i)=>i+1);const iso=d=>`${m}-${pad(d)}`;
+  const sheet=(name,kind)=>{
+    const ws=wb.addWorksheet(name,{views:[{state:'frozen',xSplit:3,ySplit:4}]});
+    ws.columns=[{width:10},{width:26},{width:11},{width:10},{width:11},{width:11}].concat(days.map(()=>({width:kind==='pct'?7:9})));
+    ws.getCell(1,1).value=`${kind==='pct'?'Day-wise suggested share %':'Day-wise suggested target (Tk)'} · ${monthLabel(m)} · ${cfg().outlet}`;ws.getCell(1,1).font={bold:true,size:14,color:{argb:'FF0C3B5E'}};
+    ws.getCell(2,1).value=kind==='pct'?'Each day is split among the staff working that day (day off, joining and resign dates respected). Every day adds up to 100%.':'Outlet day target × day share. Use these as the employee day targets in your target file.';ws.getCell(2,1).font={color:{argb:'FF5A6D82'}};
+    const head=['Employee ID','Name','Designation','Section','Day off',kind==='pct'?'Month share %':'Month total'].concat(days.map(d=>`${d} ${WD[dowOf(iso(d))].slice(0,3)}`));
+    const hr=ws.getRow(4);hr.values=head;hr.eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF0C3B5E'}};c.alignment={horizontal:'center',vertical:'middle',wrapText:true}});hr.height=30;
+    const tr=ws.getRow(3);tr.values=['','Outlet day target','','','',''].concat(days.map(d=>+((t.days||{})[d])||0));tr.font={bold:true};
+    days.forEach((d,i)=>{tr.getCell(7+i).numFmt='#,##0'});
+    let r=5;
+    list.forEach(({r:sg,s})=>{const o=out[sg.id];const row=ws.getRow(r);
+      const vals=days.map(d=>o.pct[d]==null?'off':kind==='pct'?o.pct[d]/100:Math.round(o.amt[d]));
+      row.values=[+s.id||s.id,s.name,s.designation||'',s.section||'',s.dayOff||'',kind==='pct'?sg.pct/100:null].concat(vals);
+      days.forEach((d,i)=>{const c=row.getCell(7+i);if(c.value==='off'){c.font={color:{argb:'FF9AA5B1'}};c.alignment={horizontal:'center'}}else c.numFmt=kind==='pct'?'0.0%':'#,##0'});
+      if(kind==='pct')row.getCell(6).numFmt='0.0%';else{const L1=ws.getColumn(7).letter,L2=ws.getColumn(6+n).letter;row.getCell(6).value={formula:`SUM(${L1}${r}:${L2}${r})`};row.getCell(6).numFmt='#,##0'}
+      r++});
+    const fr=ws.getRow(r);fr.getCell(2).value='TOTAL';fr.font={bold:true};
+    for(let c=6;c<=6+n;c++){const L=ws.getColumn(c).letter;fr.getCell(c).value={formula:`SUM(${L}5:${L}${r-1})`};fr.getCell(c).numFmt=kind==='pct'?'0.0%':'#,##0'}
+    fr.eachCell({includeEmpty:true},c=>{c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFEEF2F6'}}});
+  };
+  sheet('Day share %','pct');sheet('Day target (Tk)','amt');
+  return wb.xlsx.writeBuffer();
+}

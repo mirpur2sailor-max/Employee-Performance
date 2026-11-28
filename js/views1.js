@@ -133,12 +133,14 @@ function viewTargets(){
   const prev=prevMonth(m);
   const tmpTargets=Object.assign({},S.targets);const saved=S.targets[m];S.targets[m]={days:t.days,weights:W};delete S.tcache[m];
   const calc=dayTargets(m);
+  const DS=S.tgtDayOpen?suggestDayShares(m):null;const dn=+monthEnd(m).slice(8);const dd=Array.from({length:dn},(_,i)=>i+1);
+  const dayCells=s=>DS?dd.map(d=>{const v=DS.out[s.id]&&DS.out[s.id].pct[d];return v==null?html`<td class="r off small">off</td>`:html`<td class="r num small" title="${taka(DS.out[s.id].amt[d])}">${v.toFixed(1)}</td>`}):'';
   const rowsHtml=list.map(s=>{const sg=sug[s.id];const mt=(calc[s.id]||[]).reduce((a,b)=>a+b,0);
     const ex=expMonths(s,m+'-01');
     return html`<tr><td>${personCell(s)}</td><td>${s.section||''}</td><td class="r num">${ex<1?'<1 mo':ex.toFixed(0)+' mo'}</td>
     <td class="r num small" title="${sg?`Designation ${sg.base} × Section ${sg.sec} × Performance ${sg.perf.toFixed(2)} × Experience ${sg.exp}`:''}">${sg?sg.pct.toFixed(1)+'%':'–'}</td>
     <td class="r" style="width:96px"><input class="wi" data-emp="${s.id}" type="number" step="0.1" min="0" value="${W[s.id]||0}" style="text-align:right"></td>
-    <td class="r num">${taka(mt)}</td><td class="r num small muted">${s.dayOff||'–'}</td></tr>`});
+    <td class="r num">${taka(mt)}</td><td class="r num small muted">${s.dayOff||'–'}</td>${dayCells(s)}</tr>`});
   const days=rangeDays(m+'-01',monthEnd(m));
   const act=list.filter(isActiveNow),left=list.filter(s=>!isActiveNow(s));
   const mrow=(s,sub)=>html`<tr${sub?raw(' class="subrow"'):''}><td>${sub?raw('&nbsp;&nbsp;'):''}${s.name}</td>${days.map((d,i)=>{const v=(calc[s.id]||[])[i+1]||0;return html`<td class="${v?'':'off'}">${v?(v/1000).toFixed(1)+'k':'off'}</td>`})}<td><b>${short((calc[s.id]||[]).reduce((a,b)=>a+b,0))}</b></td></tr>`;
@@ -163,7 +165,10 @@ function viewTargets(){
    <p class="small muted" style="margin:6px 0 0">Leave "Apply from" empty to change the whole month. Pick a date to change shares only from that day; earlier days keep their old targets.</p>
    <p class="small muted" style="margin:0 0 10px">Suggested share weighs designation, section, last month's performance and months of experience. Change the weights in Settings. You can overwrite any number.</p>
    <div class="note ${Math.abs(sumW-100)<0.15?'':'warn'}" style="margin-bottom:10px">Shares total <b class="num" id="sumw">${sumW.toFixed(1)}%</b>${Math.abs(sumW-100)<0.15?' — complete.':' — the daily targets are still split fairly, but the total should be 100%.'}</div>
-   <div class="tw"><table><thead><tr><th>Employee</th><th>Section</th><th class="r">Experience</th><th class="r">Suggested</th><th class="r">Share %</th><th class="r">Month target</th><th class="r">Day off</th></tr></thead><tbody>${rowsHtml}</tbody></table></div></div>
+   <div class="row" style="margin-bottom:8px"><button class="btn sm" data-act="tgtDays" aria-expanded="${String(S.tgtDayOpen)}">${S.tgtDayOpen?'▾ Hide day-wise suggested share':'▸ Show day-wise suggested share'}</button><button class="btn sm" data-act="dlDayShare" ${S.busy?'disabled':''}>Download day-wise suggestion (Excel)</button>
+    ${S.tgtDayOpen?html`<span class="small muted">Each day's share is split among the staff working that day, so every day adds up to 100%. Hover a cell to see the taka amount.</span>`:''}</div>
+   <div class="tw"><table class="${DS?'daysh':''}"><thead><tr><th>Employee</th><th>Section</th><th class="r">Experience</th><th class="r">Suggested</th><th class="r">Share %</th><th class="r">Month target</th><th class="r">Day off</th>${DS?dd.map(d=>{const iso=`${m}-${pad(d)}`;return html`<th class="r ${d===1?'gs':''}">${d}<br><span style="font-weight:400">${WD[dowOf(iso)].slice(0,2)}</span></th>`}):''}</tr></thead><tbody>${rowsHtml}</tbody>
+   ${DS?html`<tfoot><tr><td>Total</td><td></td><td></td><td class="r num small">${(list.reduce((a,s)=>a+(sug[s.id]?sug[s.id].pct:0),0)).toFixed(1)}%</td><td class="r num">${sumW.toFixed(1)}</td><td class="r num">${taka(list.reduce((a,s)=>a+(calc[s.id]||[]).reduce((x,y)=>x+y,0),0))}</td><td></td>${dd.map(d=>{const v=Object.values(DS.out).reduce((a,o)=>a+(o.pct[d]||0),0);return html`<td class="r num small">${v?v.toFixed(0)+'%':'–'}</td>`})}</tr></tfoot>`:''}</table></div></div>
   <div class="card"><div class="hd"><h3>3 · Day-by-day target per employee</h3><span class="muted small">Values in thousands (k)</span></div>${matrix}</div>`;
 }
 

@@ -57,7 +57,7 @@ const S={db:null,user:null,dl:null,canEdit:false,isOwner:false,ready:false,loadE
   rows:{},asOf:todayISO(),tcache:{},filter:{q:'',section:'',status:'active'},sort:{k:'pct',dir:1},
   bb:{thr:10000,mode:'atleast'},tgtMonth:null,draftW:null,upload:null,busy:null,loginTab:'emp',setup:{step:1},
   rep:{cols:{photo:true,personal:true,target:true,sales:true,bb:true},groups:{y:false,m:false,d:false},withLeft:false,section:'',title:'Staff Performance Summary',slabs:true},
-  tgtShowLeft:false,unOpen:false,hscroll:{},
+  tgtShowLeft:false,tgtDayOpen:false,unOpen:false,hscroll:{},
   empTab:'home',explFilter:{emp:'',status:''},justSent:null,wlOpen:{}};
 const cfg=()=>Object.assign({},DEFAULT_CFG,S.cfg||{});
 const isAdmin=()=>S.role==='admin';
@@ -159,6 +159,19 @@ function suggestWeights(m){
   rows.forEach(r=>r.pct=Math.round(r.raw/tot*1000)/10);
   const diff=Math.round((100-rows.reduce((a,r)=>a+r.pct,0))*10)/10;if(rows.length&&diff){rows.sort((a,b)=>b.pct-a.pct);rows[0].pct=Math.round((rows[0].pct+diff)*10)/10}
   return rows;
+}
+/* day-wise suggested share: the same weights as the monthly suggestion, split each day among the staff actually working
+   (day off, joining and resign dates respected; experience is re-checked on each day so new joiners step up as they settle in) */
+function suggestDayShares(m){
+  const rows=suggestWeights(m),n=+monthEnd(m).slice(8),t=S.targets[m]||{},out={};
+  const expF=mo=>mo<1?0.7:mo<3?0.85:mo<6?1:mo<12?1.1:1.15;
+  rows.forEach(r=>out[r.id]={pct:new Array(n+1).fill(null),amt:new Array(n+1).fill(0)});
+  for(let d=1;d<=n;d++){const iso=`${m}-${pad(d)}`,wd=WD[dowOf(iso)];
+    const on=rows.filter(r=>{const s=S.staff[r.id];return s&&activeOn(s,iso)&&s.dayOff!==wd});
+    const raw=on.map(r=>[r.id,r.base*r.sec*r.perf*expF(expMonths(S.staff[r.id],iso))]);const tot=raw.reduce((a,x)=>a+x[1],0);
+    const D=+((t.days||{})[d])||0;
+    raw.forEach(([id,v])=>{const p=tot?v/tot*100:0;out[id].pct[d]=p;out[id].amt[d]=D*p/100})}
+  return {rows,out,n};
 }
 /* guidance */
 function diagnose(emp,a,b){

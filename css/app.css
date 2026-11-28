@@ -166,3 +166,7 @@ tr.aggrow td{background:var(--surface2);color:var(--muted);font-style:italic}
 .tw.rep td{border-bottom:1px solid var(--line)}
 .matrix th.today,.matrix td.today{background:var(--note-bg);box-shadow:inset 1px 0 var(--bar),inset -1px 0 var(--bar)}
 .matrix th.fut{color:var(--bar)}
+.daysh td:first-child,.daysh th:first-child{position:sticky;left:0;background:var(--surface);z-index:2}
+.daysh thead th:first-child{background:var(--surface2);z-index:4}
+.daysh td.off{color:var(--muted);background:var(--surface2)}
+.daysh tfoot td{background:var(--surface2);font-weight:600}

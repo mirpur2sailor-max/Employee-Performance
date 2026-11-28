@@ -150,6 +150,8 @@ const A={
   nav(a){S.view=a;S.drawer=null;S.hscroll={};if(a==='targets'){S.draftW=null}schedule()},
   empnav(a,el){S.empTab=a;S.justSent=null;S.hscroll={};if(el.dataset.req)S.reqPick=el.dataset.req;schedule()},
   period(a){setPeriod(a)},
+  tgtDays(){S.tgtDayOpen=!S.tgtDayOpen;schedule()},
+  async dlDayShare(){S.busy='x';schedule();await guard(async()=>{const b=await buildDayShareXlsx(S.tgtMonth);await saveFile(`Day_wise_suggested_share_${S.tgtMonth}.xlsx`,b)});S.busy=null;schedule()},
   tgtLeft(){S.tgtShowLeft=!S.tgtShowLeft;schedule()},
   unToggle(){S.unOpen=!S.unOpen;schedule()},
   async delExpl(a){const x=S.explanations.find(e=>e.id===a);if(!x)return;

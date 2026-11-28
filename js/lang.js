@@ -50,6 +50,8 @@ const dig=s=>s.replace(/\d+/g,x=>x.length>=6?x:x.replace(/[0-9]/g,c=>DIG[c]));
 const WDS={Sat:'শনি',Sun:'রবি',Mon:'সোম',Tue:'মঙ্গল',Wed:'বুধ',Thu:'বৃহ',Fri:'শুক্র'};
 const mon=s=>s.replace(/\b(Sat|Sun|Mon|Tue|Wed|Thu|Fri)\b/g,m=>WDS[m]).replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g,m=>MON[m]);
 Object.assign(D,{
+'▸ Show day-wise suggested share':'▸ দিনভিত্তিক সাজেস্টেড শেয়ার দেখুন','▾ Hide day-wise suggested share':'▾ দিনভিত্তিক সাজেস্টেড শেয়ার লুকান','Download day-wise suggestion (Excel)':'দিনভিত্তিক সাজেশন ডাউনলোড (Excel)',
+'Each day\'s share is split among the staff working that day, so every day adds up to 100%. Hover a cell to see the taka amount.':'প্রতিদিনের শেয়ার শুধু সেদিন কাজে থাকা স্টাফদের মধ্যে ভাগ হয়, তাই প্রতিদিনের মোট ১০০%। টাকার অঙ্ক দেখতে ঘরের উপর মাউস রাখুন।',
 'Yesterday':'গতকাল','Latest day':'সর্বশেষ দিন','Day off':'ছুটির দিন','Yesterday (T/A)':'গতকাল (টার্গেট/অর্জন)','Latest day (T/A)':'সর্বশেষ দিন (টার্গেট/অর্জন)',
 'With resigned staff':'রিজাইন করা স্টাফসহ','Staff who have resigned are shown together in one row so the totals still match. Tick "With resigned staff" to list each person.':'রিজাইন করা স্টাফদের এক সারিতে একসাথে দেখানো হয়েছে, যাতে মোট মিলে যায়। প্রত্যেককে আলাদা দেখতে "রিজাইন করা স্টাফসহ" টিক দিন।',
 'Coaching':'কোচিং','Delete':'মুছে ফেলুন','Explanation deleted.':'জবাবদিহিতা মুছে ফেলা হয়েছে।','▸ Show list':'▸ তালিকা দেখুন','▾ Hide list':'▾ তালিকা লুকান','Resigned staff':'রিজাইন করা স্টাফ',
