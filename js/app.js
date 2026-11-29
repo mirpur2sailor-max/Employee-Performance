@@ -70,15 +70,20 @@ async function parseTarget(file){
   cols.forEach(([i,d])=>{const v=+official[i];if(v>0){const m=mk(d);(days[m]||(days[m]={}))[+d.slice(8)]=v;total+=v}});
   const months=Object.keys(days).sort();const staff={},wsum={};const monthTot={};months.forEach(m=>monthTot[m]=Object.values(days[m]).reduce((a,b)=>a+b,0));
   const ci=n=>H.findIndex(h=>String(h||'').trim().toLowerCase()===n);
-  const ix={id:ci('employee id'),name:ci('employee name'),des:ci('designation'),div:ci('division'),off:ci('day off'),st:ci('status'),jn:ci('joining'),rs:ci('resign')};
+  const exact={};const ix={id:ci('employee id'),name:ci('employee name'),des:ci('designation'),div:ci('division'),off:ci('day off'),st:ci('status'),jn:ci('joining'),rs:ci('resign')};
   for(let k=hi+1;k<rows.length;k++){const r=rows[k];const id=r&&Math.round(+r[ix.id]);if(!id||isNaN(id))continue;const sid=String(id);
     staff[sid]={id:sid,name:tcase(r[ix.name]),designation:r[ix.des]||'',section:r[ix.div]||'',dayOff:r[ix.off]||'',status:r[ix.st]||'Continue',joining:toISO(r[ix.jn])||'',resign:toISO(r[ix.rs])||''};
-    const w={};cols.forEach(([i,d])=>{const m=mk(d);if(days[m]&&days[m][+d.slice(8)])w[m]=(w[m]||0)+(+r[i]||0)});wsum[sid]=w}
+    const w={};cols.forEach(([i,d])=>{const m=mk(d),dd=+d.slice(8),v=+r[i]||0;if(days[m]&&days[m][dd]){w[m]=(w[m]||0)+v;if(v>0){const e=exact[m]||(exact[m]={});(e[dd]||(e[dd]={}))[sid]=Math.round(v)}}});wsum[sid]=w}
   const weights={};months.forEach(m=>{weights[m]={};for(const id in wsum){const p=monthTot[m]?(wsum[id][m]||0)/monthTot[m]*100:0;if(p>0)weights[m][id]=Math.round(p*100)/100}});
-  return {days,months,weights,staff:Object.keys(staff).length,staffRecs:staff,total:Object.values(monthTot).reduce((a,b)=>a+b,0),daysN:Object.values(days).reduce((a,o)=>a+Object.keys(o).length,0)};
+  if(!months.length)throw new Error('No daily targets were found in this file. Check the OFFICIAL PER DAY TOTAL TARGET row and the date headings.');
+  return {days,months,weights,exact,staff:Object.keys(staff).length,staffRecs:staff,total:Object.values(monthTot).reduce((a,b)=>a+b,0),daysN:Object.values(days).reduce((a,o)=>a+Object.keys(o).length,0)};
 }
 async function handleFile(kind,file){
-  if(!file)return;S.upload={kind,busy:'Reading '+file.name+'…'};schedule();
+  if(!file)return;
+  if(kind==='target'){S.tgtResult={busy:'Reading '+file.name+'…'};S.view='targets';schedule();
+    try{const res=await parseTarget(file);S.tgtResult={busy:'Updating targets…'};schedule();S.tgtResult=await applyTargetFile(res,S.tgtFrom||'',file.name)}
+    catch(e){console.error(e);S.tgtResult={error:dbErr(e)}}
+    schedule();return}S.upload={kind,busy:'Reading '+file.name+'…'};schedule();
   try{const res=kind==='sales'?await parseSales(file):await parseTarget(file);S.upload={kind,res,name:file.name}}
   catch(e){S.upload={kind,error:e.message||'Could not read this file.'}}
   if(kind==='target'&&S.view!=='targets')S.view='targets';schedule();
@@ -102,6 +107,26 @@ async function saveSales(){
     await S.db.doc('salesMeta/main').set(meta);
   },'Sales saved. Every employee now sees the update.');
   S.busy=null;S.upload=null;schedule();
+}
+/* Uploaded target file -> every month in it is updated at once. With "Apply from", days before that date stay exactly as they were. */
+async function applyTargetFile(res,from,name){
+  const changed=[],skipped=[];let added=0,tot=0;
+  for(const m of res.months){const first=m+'-01',last=monthEnd(m);
+    if(from&&from>last){skipped.push(m);continue}
+    const cur=S.targets[m]||{days:{},weights:{}};const partial=!!(from&&from>first);let days,exact;
+    if(!partial){days=res.days[m];exact=res.exact[m]||{}}
+    else{const fd=+from.slice(8);days={};exact={};const old=dayTargets(m);
+      for(let d=1;d<fd;d++){if(cur.days&&+cur.days[d])days[d]=+cur.days[d];const row={};for(const id in old)if(old[id][d]>0)row[id]=Math.round(old[id][d]);if(Object.keys(row).length)exact[d]=row}
+      for(const d in res.days[m])if(+d>=fd)days[d]=res.days[m][d];
+      for(const d in (res.exact[m]||{}))if(+d>=fd)exact[d]=res.exact[m][d]}
+    let doc=Object.assign({},cur,{days,exact,file:name||'',fileAt:new Date().toISOString(),fileFrom:partial?from:''});
+    doc=withWeights(doc,m,res.weights[m]||{},partial?from:'');
+    await S.db.doc('targets/'+m).set(doc);changed.push(m);tot+=Object.values(days).reduce((a,b)=>a+(+b||0),0)}
+  /* people in the file who are not in the Team list yet get a profile, so their targets show */
+  for(const id in res.staffRecs)if(!S.staff[id]&&Object.values(res.weights).some(w=>w[id]>0)){const s=res.staffRecs[id];const code=String(Math.floor(100000+Math.random()*900000));
+    await S.db.doc('staff/'+id).set(Object.assign({},s,{codeHash:await sha(cfg().salt+id+':'+code)}));await setCode(id,code);added++}
+  if(changed.length)S.tgtMonth=changed.includes(S.tgtMonth)?S.tgtMonth:changed[0];
+  return {ok:true,changed,skipped,added,from,name,total:tot};
 }
 async function saveTargets(){
   const u=S.upload;if(!u||!u.res)return;const r=u.res;const useDays=$('#tu-days').checked,useW=$('#tu-w').checked,addSt=$('#tu-st').checked,from=($('#tu-from')||{}).value||'';
@@ -192,14 +217,16 @@ const A={
     S.drawer=a==='new'?{emp:f.id,tab:'perf'}:Object.assign(S.drawer,{photo:undefined});schedule()},
   tgtMonth(a){S.tgtMonth=a;S.draftW=null;schedule()},
   async saveDays(){const days={};$$('.di').forEach(i=>{const v=+i.value;if(v>0)days[i.dataset.day]=v});const m=S.tgtMonth;const cur=S.targets[m]||{};
-    await guard(()=>S.db.doc('targets/'+m).set(Object.assign({},cur,{days})),'Daily targets saved.')},
+    const exact=Object.assign({},cur.exact||{});for(const d in exact)if((+(cur.days||{})[d]||0)!==(+days[d]||0))delete exact[d];
+    await guard(()=>S.db.doc('targets/'+m).set(Object.assign({},cur,{days,exact})),'Daily targets saved.')},
   applySuggest(){const m=S.tgtMonth;const w={};suggestWeights(m).forEach(r=>w[r.id]=r.pct);S.draftW={m,w};schedule()},
   copyPrev(a){const p=S.targets[a];if(!p||!Object.keys(latestW(p)).length){toast('That month has no shares to copy.',true);return}S.draftW={m:S.tgtMonth,w:Object.assign({},latestW(p))};schedule()},
   normW(){const w=currentW();const t=Object.values(w).reduce((a,b)=>a+(+b||0),0)||1;const o={};for(const k in w)o[k]=Math.round(w[k]/t*1000)/10;S.draftW={m:S.tgtMonth,w:o};schedule()},
   async saveW(){const w={};const cw=currentW();for(const k in cw)if(+cw[k]>0)w[k]=+cw[k];const m=S.tgtMonth;const cur=S.targets[m]||{};
-    const from=val$('w-from');await guard(()=>S.db.doc('targets/'+m).set(withWeights(cur,m,w,from)),from&&from>m+'-01'?'Shares saved from '+dLabelY(from)+'. Earlier days keep their old shares.':'Shares saved. Daily targets updated for everyone.');S.draftW=null;schedule()},
+    const from=val$('w-from');const ex=Object.assign({},cur.exact||{});for(const d in ex)if(!from||from<=m+'-01'||+d>=+from.slice(8))delete ex[d];await guard(()=>S.db.doc('targets/'+m).set(withWeights(Object.assign({},cur,{exact:ex}),m,w,from)),from&&from>m+'-01'?'Shares saved from '+dLabelY(from)+'. Earlier days keep their old shares.':'Shares saved. Daily targets updated for everyone.');S.draftW=null;schedule()},
   async rmWv(a){const m=S.tgtMonth;const cur=S.targets[m]||{};await guard(()=>S.db.doc('targets/'+m).set(Object.assign({},cur,{wv:(cur.wv||[]).filter(x=>x.from!==a)})),'Share change removed.')},
-  openUpload(a){S.upload=null;pickFile(a)},
+  openUpload(a){S.upload=null;if(a==='target'){S.tgtFrom=val$('tf-from');S.tgtResult=null}pickFile(a)},
+  tgtResClose(){S.tgtResult=null;schedule()},
   pick(a){pickFile(a)},
   saveSales,saveTargets,
   cancelUpload(){S.upload=null;schedule()},
@@ -254,7 +281,7 @@ document.addEventListener('change',async e=>{
   else if(id==='tmsel'){S.tgtMonth=t.value;S.draftW=null;schedule()}
   else if(t.classList.contains('wi')){const w=currentW();w[t.dataset.emp]=+t.value||0;S.draftW={m:S.tgtMonth,w};schedule()}
   else if(id==='ef-emp'){S.explFilter.emp=t.value;schedule()}else if(id==='ef-st'){S.explFilter.status=t.value;schedule()}
-  else if(id==='rp-title'){S.rep.title=t.value}else if(id==='rp-left'){S.rep.withLeft=t.checked;schedule()}else if(id==='rp-sec'){S.rep.section=t.value;schedule()}
+  else if(id==='rp-title'){S.rep.title=t.value}else if(id==='tf-from'){S.tgtFrom=t.value}else if(id==='rp-left'){S.rep.withLeft=t.checked;schedule()}else if(id==='rp-sec'){S.rep.section=t.value;schedule()}
   else if(t.dataset.rep){S.rep.cols[t.dataset.rep]=t.checked;schedule()}
   else if(t.dataset.repg){S.rep.groups=Object.assign({},S.rep.groups,{[t.dataset.repg]:t.checked});schedule()}
   else if(id==='sd-photo'&&t.files[0]){try{const d=await resizePhoto(t.files[0]);S.drawer.formDraft=readStaffForm();S.drawer.photo=d;schedule()}catch(err){toast(err.message,true)}}

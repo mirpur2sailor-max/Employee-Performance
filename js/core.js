@@ -97,7 +97,14 @@ function dayTargets(m){
   const ids=new Set(Object.keys(W0).filter(k=>+W0[k]>0));V.forEach(v=>Object.keys(v.w).forEach(k=>{if(+v.w[k]>0)ids.add(k)}));
   const list=staffList().filter(s=>ids.has(s.id));
   list.forEach(s=>out[s.id]=new Array(n+1).fill(0));
+  const EX=t.exact||{};
   for(let d=1;d<=n;d++){
+    /* day taken straight from the uploaded target file: use the file's employee figures;
+       anyone not employed that day (joined later / resigned) has their part shared among the rest */
+    const row=EX[d];
+    if(row){const iso=`${m}-${pad(d)}`;const ids2=Object.keys(row).filter(id=>+row[id]>0);const all=ids2.reduce((a,id)=>a+(+row[id]),0);
+      const pres=ids2.filter(id=>S.staff[id]&&activeOn(S.staff[id],iso));const sp=pres.reduce((a,id)=>a+(+row[id]),0);
+      if(sp>0)pres.forEach(id=>{(out[id]||(out[id]=new Array(n+1).fill(0)))[d]=(+row[id])*all/sp});continue}
     const D=+(t.days&&t.days[d])||0;if(!D)continue;const iso=`${m}-${pad(d)}`,wd=WD[dowOf(iso)];const W=wAt(iso);
     const pr=list.filter(s=>activeOn(s,iso)&&s.dayOff!==wd&&(+W[s.id]||0)>0);const sw=pr.reduce((a,s)=>a+(+W[s.id]),0);
     if(sw>0)pr.forEach(s=>out[s.id][d]=D*(+W[s.id])/sw);

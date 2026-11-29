@@ -124,6 +124,11 @@ function viewTeam(){
 }
 
 /* ============ Targets ============ */
+function tgtResultNote(){const R=S.tgtResult;if(!R)return '';
+  if(R.busy)return html`<div class="note" style="margin-top:10px">${R.busy}</div>`;
+  if(R.error)return html`<div class="note bad" style="margin-top:10px;border-left-color:var(--crit);background:var(--crit-soft)"><b>The target file was not saved.</b> ${R.error} <button class="btn sm" data-act="tgtResClose">OK</button></div>`;
+  return html`<div class="note" style="margin-top:10px;border-left-color:var(--good);background:var(--good-soft)"><b>Targets updated for everyone.</b> ${R.changed.length?R.changed.map(monthLabel).join(', '):'No month changed'}${R.from?' · from '+dLabelY(R.from):''} · month total now ${taka(R.total)}${R.added?` · ${R.added} new staff added to the Team list`:''}${R.skipped.length?` · ${R.skipped.map(monthLabel).join(', ')} left unchanged (before the Apply from date)`:''} <button class="btn sm" data-act="tgtResClose">OK</button></div>`;
+}
 function viewTargets(){
   const m=S.tgtMonth;const t=S.targets[m]||{days:{},weights:{}};const n=+monthEnd(m).slice(8);
   const W=S.draftW&&S.draftW.m===m?S.draftW.w:Object.assign({},latestW(t));
@@ -131,7 +136,8 @@ function viewTargets(){
   const list=staffList().filter(s=>W[s.id]>0||(sug[s.id]&&isActiveNow(s)&&activeOn(s,monthEnd(m)))).sort((a,b)=>(+W[b.id]||0)-(+W[a.id]||0));
   const sumW=list.reduce((a,s)=>a+(+W[s.id]||0),0);const dt=outletMonthTarget(m);
   const prev=prevMonth(m);
-  const tmpTargets=Object.assign({},S.targets);const saved=S.targets[m];S.targets[m]={days:t.days,weights:W};delete S.tcache[m];
+  const draft=!!(S.draftW&&S.draftW.m===m);
+  const tmpTargets=Object.assign({},S.targets);const saved=S.targets[m];if(draft||!saved)S.targets[m]={days:t.days,weights:W};delete S.tcache[m];
   const calc=dayTargets(m);
   const DS=S.tgtDayOpen?suggestDayShares(m):null;const dn=+monthEnd(m).slice(8);const dd=Array.from({length:dn},(_,i)=>i+1);
   const dayCells=s=>DS?dd.map(d=>{const v=DS.out[s.id]&&DS.out[s.id].pct[d];return v==null?html`<td class="r off small">off</td>`:html`<td class="r num small" title="${taka(DS.out[s.id].amt[d])}">${v.toFixed(1)}</td>`}):'';
@@ -154,8 +160,11 @@ function viewTargets(){
   const months=[...new Set([...Object.keys(S.targets),mk(S.asOf),nextMonth(mk(S.asOf))])].sort();
   return html`<div class="card"><div class="hd"><div class="row"><button class="btn sm" data-act="tgtMonth" data-arg="${prev}">‹</button><h2>${monthLabel(m)}</h2><button class="btn sm" data-act="tgtMonth" data-arg="${nextMonth(m)}">›</button>
    <select id="tmsel" style="width:130px">${months.map(x=>html`<option value="${x}" ${x===m?'selected':''}>${monthLabel(x)}</option>`)}</select></div>
-   <div class="row"><button class="btn" data-act="openUpload" data-arg="target">Upload target file</button></div></div>
-   <p class="muted small" style="margin:8px 0 0">The outlet gives one target per day. Each day it is divided among the people working that day (day-off and resigned staff are skipped) in proportion to their share below.</p></div>
+   <div class="row"><label class="row small" style="gap:6px">Apply from <input id="tf-from" type="date" value="${S.tgtFrom||''}" style="width:150px"></label><button class="btn pri" data-act="openUpload" data-arg="target" ${S.tgtResult&&S.tgtResult.busy?'disabled':''}>Upload target file</button></div></div>
+   <p class="muted small" style="margin:8px 0 0">Upload the Employee Wise Sales Target file and everyone's targets update at once, exactly as in the file. Leave "Apply from" empty to replace the whole month. Pick a date to change targets only from that day; earlier days stay as they are.</p>
+   ${tgtResultNote()}
+   ${t.file?html`<p class="small muted" style="margin:6px 0 0">Current targets for ${monthLabel(m)} come from <b>${t.file}</b>${t.fileAt?' · uploaded '+new Date(t.fileAt).toLocaleString('en-GB'):''}${t.fileFrom?' · applied from '+dLabelY(t.fileFrom):''}.</p>`:''}
+   <p class="muted small" style="margin:4px 0 0">The outlet gives one target per day. Each day it is divided among the people working that day (day-off and resigned staff are skipped) in proportion to their share below.</p></div>
   <div class="card"><div class="hd"><h3>1 · Outlet daily target</h3><span class="muted small">Month total <b class="num">${taka(dt)}</b></span></div>
    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px">${days.map(d=>html`<div class="f"><label for="d${+d.slice(8)}">${+d.slice(8)} ${WD[dowOf(d)].slice(0,3)}</label><input class="di" id="d${+d.slice(8)}" data-day="${+d.slice(8)}" type="number" min="0" step="1000" value="${+(t.days||{})[+d.slice(8)]||''}"></div>`)}</div>
    <div class="row" style="margin-top:12px"><button class="btn pri" data-act="saveDays">Save daily targets</button><span class="muted small">Leave a day empty for no target.</span></div></div>

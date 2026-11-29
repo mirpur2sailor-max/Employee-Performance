@@ -50,6 +50,9 @@ const dig=s=>s.replace(/\d+/g,x=>x.length>=6?x:x.replace(/[0-9]/g,c=>DIG[c]));
 const WDS={Sat:'শনি',Sun:'রবি',Mon:'সোম',Tue:'মঙ্গল',Wed:'বুধ',Thu:'বৃহ',Fri:'শুক্র'};
 const mon=s=>s.replace(/\b(Sat|Sun|Mon|Tue|Wed|Thu|Fri)\b/g,m=>WDS[m]).replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g,m=>MON[m]);
 Object.assign(D,{
+'Upload the Employee Wise Sales Target file and everyone\'s targets update at once, exactly as in the file. Leave "Apply from" empty to replace the whole month. Pick a date to change targets only from that day; earlier days stay as they are.':'Employee Wise Sales Target ফাইল আপলোড করলেই ফাইলে যেমন আছে ঠিক তেমনভাবে সবার টার্গেট একসাথে আপডেট হবে। পুরো মাস বদলাতে "Apply from" ফাঁকা রাখুন। নির্দিষ্ট দিন থেকে বদলাতে তারিখ দিন; তার আগের দিনগুলো যেমন আছে তেমনই থাকবে।',
+'Targets updated for everyone.':'সবার টার্গেট আপডেট হয়েছে।','The target file was not saved.':'টার্গেট ফাইল সংরক্ষণ হয়নি।','Updating targets…':'টার্গেট আপডেট হচ্ছে…','OK':'ঠিক আছে',
+'No daily targets were found in this file. Check the OFFICIAL PER DAY TOTAL TARGET row and the date headings.':'এই ফাইলে কোনো দৈনিক টার্গেট পাওয়া যায়নি। OFFICIAL PER DAY TOTAL TARGET সারি ও তারিখের শিরোনাম দেখুন।',
 '▸ Show day-wise suggested share':'▸ দিনভিত্তিক সাজেস্টেড শেয়ার দেখুন','▾ Hide day-wise suggested share':'▾ দিনভিত্তিক সাজেস্টেড শেয়ার লুকান','Download day-wise suggestion (Excel)':'দিনভিত্তিক সাজেশন ডাউনলোড (Excel)',
 'Each day\'s share is split among the staff working that day, so every day adds up to 100%. Hover a cell to see the taka amount.':'প্রতিদিনের শেয়ার শুধু সেদিন কাজে থাকা স্টাফদের মধ্যে ভাগ হয়, তাই প্রতিদিনের মোট ১০০%। টাকার অঙ্ক দেখতে ঘরের উপর মাউস রাখুন।',
 'Yesterday':'গতকাল','Latest day':'সর্বশেষ দিন','Day off':'ছুটির দিন','Yesterday (T/A)':'গতকাল (টার্গেট/অর্জন)','Latest day (T/A)':'সর্বশেষ দিন (টার্গেট/অর্জন)',
@@ -67,6 +70,7 @@ Object.assign(D,{
 'Big Basket tab: own invoices by bill size':'বিগ বাস্কেট ট্যাব: নিজের বিল সাইজ অনুযায়ী ইনভয়েস','Coaching tab: own guidance and weekly trend':'কোচিং ট্যাব: নিজের পরামর্শ ও সাপ্তাহিক ধারা','Reports tab: download own report (Excel / PDF)':'রিপোর্ট ট্যাব: নিজের রিপোর্ট ডাউনলোড (Excel / PDF)'
 });
 const P=[
+[/^Current targets for (.+?) come from (.+)$/,m=>`${m[1]}-এর বর্তমান টার্গেট এসেছে ${m[2]} ফাইল থেকে`],
 [/^Yesterday · (.+)$/,m=>`গতকাল · ${m[1]}`],[/^Latest day · (.+)$/,m=>`সর্বশেষ দিন · ${m[1]}`],[/^My target today · (.+)$/,m=>`আজ আমার টার্গেট · ${m[1]}`],
 [/^outlet target · (\d+) staff on duty$/,m=>`আউটলেট টার্গেট · ${m[1]} জন ডিউটিতে`],
 [/^(.+?) – (.+?) · scroll left for past days, right for upcoming targets$/,m=>`${m[1]} – ${m[2]} · আগের দিন দেখতে বামে, সামনের টার্গেট দেখতে ডানে স্ক্রল করুন`],
