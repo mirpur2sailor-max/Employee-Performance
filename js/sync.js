@@ -13,8 +13,8 @@ async function syncSales(manual) {
     if (S.remote && S.remote.sig === sig) { S.remote.checkedAt = Date.now(); S.syncErr = null; return false; }
     const res = await parseSales(new File([blob], SALES_URL.split('/').pop().split('?')[0] || 'sales.csv'));
     const months = {}; res.rows.forEach(x => { const m = x[1].slice(0, 7); (months[m] || (months[m] = { rows: 0 })).rows++; });
-    S.remote = { sig, rows: res.rows, fetchedAt: Date.now(), checkedAt: Date.now(), url: SALES_URL };
-    S.meta = { months, lastDate: res.max, firstDate: res.min, source: SALES_URL, uploadedAt: new Date().toISOString(), names: res.names };
+    S.remote = { sig, rows: res.rows, daily: res.daily, noId: res.noId, fetchedAt: Date.now(), checkedAt: Date.now(), url: SALES_URL };
+    S.meta = { months, lastDate: res.max, firstDate: res.min, source: SALES_URL, uploadedAt: new Date().toISOString(), names: res.names, who: res.who };
     S.syncErr = null; rebuild(); return true;
   } catch (e) { S.syncErr = e.message || 'Sync failed.'; return false; }
   finally { S.syncing = false; schedule(); }

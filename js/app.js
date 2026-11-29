@@ -31,6 +31,7 @@ function render(){
   $$('[data-hs]',app).forEach(el=>{const k=el.dataset.hs,v=S.hscroll[k];
     if(v==null){const td=el.querySelector('[data-today]');el.scrollLeft=td?Math.max(0,td.offsetLeft+td.offsetWidth-el.clientWidth*0.7):el.scrollWidth}
     else el.scrollLeft=v==='end'?el.scrollWidth:v});
+  if(isAdmin())autoAddFromSales();
 }
 document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.hs){S.hscroll[t.dataset.hs]=t.scrollLeft+t.clientWidth>=t.scrollWidth-4?'end':t.scrollLeft}},true);
 function openProfile(id,tab){S.hscroll={};S.drawer={emp:id,tab:tab||'perf',photo:undefined,formDraft:null};schedule()}
@@ -50,16 +51,27 @@ async function parseSales(file){
   const H=rows[hi].map(c=>String(c||'').trim().toUpperCase());const ix=n=>H.indexOf(n);
   const need=['DATE','EMPLOYEE_NAME','INVOICE_NO','TOTAL','NET AMT','VAT AMT','SALE QTY','RQTY'];const miss=need.filter(n=>ix(n)<0);
   if(miss.length)throw new Error('Missing columns: '+miss.join(', '));
-  const c={d:ix('DATE'),e:ix('EMPLOYEE_NAME'),i:ix('INVOICE_NO'),t:ix('TOTAL'),n:ix('NET AMT'),v:ix('VAT AMT'),q:ix('SALE QTY'),r:ix('RQTY')};
-  const map=new Map();let lines=0,skipped=0,min=null,max=null;const names={};
+  const c={d:ix('DATE'),e:ix('EMPLOYEE_NAME'),i:ix('INVOICE_NO'),t:ix('TOTAL'),n:ix('NET AMT'),v:ix('VAT AMT'),q:ix('SALE QTY'),r:ix('RQTY'),g:ix('GENDER')};
+  const map=new Map();let lines=0,skipped=0,noId=0,min=null,max=null;const names={},who={},daily={};
+  const SECM={MENS:'MENS',WOMENS:'WOMENS',BOYS:'KIDS',GIRLS:'KIDS',KIDS:'KIDS'};
   for(let k=hi+1;k<rows.length;k++){const r=rows[k];if(!r||r[c.i]==null)continue;lines++;
-    const m=String(r[c.e]||'').match(/^\s*(\d{5,7})\s*-\s*(.*)$/);const d=toISO(r[c.d]);if(!m||!d){skipped++;continue}
-    const id=m[1];names[id]=tcase(m[2]);const key=r[c.i]+'|'+id+'|'+d;let o=map.get(key);if(!o){o={id,d,net:0,ex:0,gross:0,q:0};map.set(key,o)}
-    const net=+r[c.n]||0,vat=+r[c.v]||0;o.net+=net;o.ex+=net-vat;o.gross+=+r[c.t]||0;o.q+=(+r[c.q]||0)-(+r[c.r]||0);
+    const d=toISO(r[c.d]);if(!d){skipped++;continue}
+    /* lines without an employee ID still belong to the outlet, so they stay in the outlet totals under one "no ID" bucket */
+    const m=String(r[c.e]||'').match(/^\s*(\d{5,7})\s*-\s*(.*)$/);let id;
+    if(m){id=m[1];names[id]=tcase(m[2])}else{id=NOID;noId++;names[NOID]='No employee ID in the report'}
+    const key=r[c.i]+'|'+id+'|'+d;let o=map.get(key);if(!o){o={id,d,net:0,ex:0,gross:0,q:0};map.set(key,o)}
+    const net=+r[c.n]||0,vat=+r[c.v]||0,sq=+r[c.q]||0,rq=+r[c.r]||0;o.net+=net;o.ex+=net-vat;o.gross+=+r[c.t]||0;o.q+=sq-rq;
+    const dy=daily[d]||(daily[d]={inv:new Set(),sale:0,ret:0,vat:0,gross:0});if(net>=0)dy.sale+=net;else dy.ret+=net;dy.vat+=vat;dy.gross+=+r[c.t]||0;if(sq>0)dy.inv.add(r[c.i]);
+    /* who really sold here: a line with a positive sale quantity. Return-only lines (exchanges booked against
+       the original seller, often staff of other outlets) do not count. */
+    const w=who[id]||(who[id]={sale:0,ret:0,first:null,last:null,g:{}});
+    if(sq>0&&net>0){w.sale++;if(!w.first||d<w.first)w.first=d;if(!w.last||d>w.last)w.last=d;const sec=SECM[String(r[c.g]||'').trim().toUpperCase()];if(sec)w.g[sec]=(w.g[sec]||0)+1}else if(rq>0)w.ret++;
     if(!min||d<min)min=d;if(!max||d>max)max=d;}
-  const out=[...map.values()].map(o=>[o.id,o.d,+o.net.toFixed(1),+o.ex.toFixed(1),+o.gross.toFixed(1),Math.round(o.q)]);
+  for(const d in daily)daily[d].inv=daily[d].inv.size;
+  for(const id in who){const g=who[id].g,t=Object.values(g).reduce((a,b)=>a+b,0);const top=Object.entries(g).sort((a,b)=>b[1]-a[1])[0];who[id].sec=top&&top[1]>=t*0.6?top[0]:'';delete who[id].g}
+  const out=[...map.values()].map(o=>[o.id,o.d,+o.net.toFixed(2),+o.ex.toFixed(2),+o.gross.toFixed(2),Math.round(o.q)]);
   if(!out.length)throw new Error('No usable invoice lines were found in this file.');
-  const bi=basisIdx();return {lines,rows:out,min,max,emps:new Set(out.map(r=>r[0])).size,total:out.reduce((a,r)=>a+r[bi],0),skipped,names};
+  const bi=basisIdx();return {lines,rows:out,min,max,emps:new Set(out.map(r=>r[0])).size,total:out.reduce((a,r)=>a+r[bi],0),skipped,noId,names,who,daily};
 }
 async function parseTarget(file){
   const rows=await sheetRows(file);const hi=rows.findIndex(r=>r&&r.some(c=>String(c||'').trim().toLowerCase()==='employee id'));
@@ -104,6 +116,7 @@ async function saveSales(){
     }
     meta.lastDate=(!meta.lastDate||r.max>meta.lastDate)?r.max:meta.lastDate;meta.firstDate=(!meta.firstDate||r.min<meta.firstDate)?r.min:meta.firstDate;
     meta.source=u.name||'upload';meta.uploadedAt=new Date().toISOString();meta.names=Object.assign({},meta.names||{});for(const id in r.names)if(!S.staff[id])meta.names[id]=r.names[id];
+    meta.who=Object.assign({},meta.who||{});for(const id in r.who)if(!S.staff[id]&&r.who[id].sale){const o=meta.who[id],n=r.who[id];meta.who[id]=o?{sale:o.sale+n.sale,ret:o.ret+n.ret,first:o.first&&o.first<n.first?o.first:n.first,last:o.last&&o.last>n.last?o.last:n.last,sec:n.sec||o.sec}:n}
     await S.db.doc('salesMeta/main').set(meta);
   },'Sales saved. Every employee now sees the update.');
   S.busy=null;S.upload=null;schedule();
@@ -125,8 +138,34 @@ async function applyTargetFile(res,from,name){
   /* people in the file who are not in the Team list yet get a profile, so their targets show */
   for(const id in res.staffRecs)if(!S.staff[id]&&Object.values(res.weights).some(w=>w[id]>0)){const s=res.staffRecs[id];const code=String(Math.floor(100000+Math.random()*900000));
     await S.db.doc('staff/'+id).set(Object.assign({},s,{codeHash:await sha(cfg().salt+id+':'+code)}));await setCode(id,code);added++}
+  /* people already in Team: if the file gives them a target before the joining date saved in their profile,
+     bring the joining date forward (to the file's joining date, or the first day the file gives them a target) */
+  let fixedJ=0;
+  for(const id in res.staffRecs){const st=S.staff[id];if(!st)continue;let first=null;
+    for(const m of res.months){if(from&&m+'-31'<from)continue;const ex=res.exact[m]||{};for(const d in ex)if(+ex[d][id]>0){const iso=`${m}-${pad(+d)}`;if((!from||iso>=from)&&(!first||iso<first))first=iso}}
+    const fj=res.staffRecs[id].joining;const upd={};
+    if(first&&st.joining&&st.joining>first)upd.joining=fj&&fj<=first?fj:first;else if(!st.joining&&fj)upd.joining=fj;
+    if(!st.dayOff&&res.staffRecs[id].dayOff)upd.dayOff=res.staffRecs[id].dayOff;
+    if(Object.keys(upd).length){await S.db.doc('staff/'+id).set(Object.assign({},st,upd));fixedJ++}}
   if(changed.length)S.tgtMonth=changed.includes(S.tgtMonth)?S.tgtMonth:changed[0];
-  return {ok:true,changed,skipped,added,from,name,total:tot};
+  return {ok:true,changed,skipped,added,fixedJ,from,name,total:tot};
+}
+/* staff who made a real sale at the outlet but have no profile yet get one automatically (runs in the admin's browser only).
+   Return-only / exchange lines never create a profile, and only sales in the last 30 days count, so former staff are not brought back. */
+let autoBusy=false;const autoTried=new Set();
+async function autoAddFromSales(force){
+  if(autoBusy||S.busy||!isAdmin()||!S.db||!S.staffLoaded||!S.cfgLoaded||!S.meta||!S.meta.who||!Object.keys(S.staff).length)return;
+  const since=fmtISO(new Date(parseISO(S.asOf).getTime()-30*DAY));
+  let todo=Object.entries(S.meta.who).filter(([id,w])=>/^\d{5,7}$/.test(id)&&!S.staff[id]&&!autoTried.has(id)&&w.sale>0&&w.last&&w.last>=since);
+  /* a handful of new people is normal; many at once usually means the Team list is not loaded or the file is from another outlet,
+     so the admin confirms instead (Sales Data shows an "Add them" button) */
+  S.autoPending=todo.length>5&&!force?todo.map(x=>x[0]):null;if(S.autoPending)return;
+  if(!todo.length)return;autoBusy=true;const names=[];
+  try{for(const [id,w] of todo){autoTried.add(id);const code=String(Math.floor(100000+Math.random()*900000));
+    const rec={id,name:(S.meta.names&&S.meta.names[id])||id,designation:'',section:w.sec||'',dayOff:'',status:'Continue',joining:w.first||S.asOf,resign:'',auto:'sales',autoAt:new Date().toISOString()};
+    await S.db.doc('staff/'+id).set(Object.assign(rec,{codeHash:await sha(cfg().salt+id+':'+code)}));await setCode(id,code);names.push(rec.name)}
+    if(names.length){S.autoAdded=(S.autoAdded||[]).concat(names);toast(`${names.length} new staff found in the sales file and added to Team: ${names.join(', ')}. Complete their profiles.`)}}
+  catch(e){console.error(e)}finally{autoBusy=false;schedule()}
 }
 async function saveTargets(){
   const u=S.upload;if(!u||!u.res)return;const r=u.res;const useDays=$('#tu-days').checked,useW=$('#tu-w').checked,addSt=$('#tu-st').checked,from=($('#tu-from')||{}).value||'';
@@ -243,6 +282,8 @@ const A={
   async exportExpl(){await guard(async()=>{const b=await buildExplXlsx();await saveFile(`Explanations_${todayISO()}.xlsx`,b)})},
   async exportXlsx(){S.busy='x';schedule();await guard(async()=>{const b=await buildXlsx();await saveFile(`${S.rep.title.replace(/\W+/g,'_')}_${stamp()}.xlsx`,b)});S.busy=null;schedule()},
   async exportPdf(){S.busy='x';schedule();await guard(async()=>{const b=await buildPdf();await saveFile(`${S.rep.title.replace(/\W+/g,'_')}_${stamp()}.pdf`,b)});S.busy=null;schedule()},
+  async autoAddAll(){S.autoPending=null;await autoAddFromSales(true)},
+  async setBasis(a){if(!['net','ex','gross'].includes(a))return;await guard(()=>S.db.doc('config/main').set(Object.assign({},S.cfg,{basis:a})),'Settings saved.')},
   async saveCfg(){const c=Object.assign({},S.cfg,{outlet:val$('s-outlet')||cfg().outlet,basis:val$('s-basis'),poorBelow:+val$('s-poor')||80});await guard(()=>S.db.doc('config/main').set(c),'Settings saved.')},
   async saveVis(){const sees={};['rank','eval','days','big','bill','outlet','board','bbtab','guide','reports'].forEach(k=>sees[k]=$('#vis-'+k).checked);const c=Object.assign({},S.cfg,{staffSees:sees,staffOpen:$('#vis-open').checked});await guard(()=>S.db.doc('config/main').set(c),'Employee view saved.')},
   async setLang(a){setLang(a)},
@@ -278,6 +319,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr
 document.addEventListener('change',async e=>{
   const t=e.target,id=t.id;
   if(id==='tq'){S.filter.q=t.value;schedule()}else if(id==='tsec'){S.filter.section=t.value;schedule()}else if(id==='tst'){S.filter.status=t.value;schedule()}
+  else if(id==='chk-m'){S.chkMonth=t.value;schedule()}
   else if(id==='tmsel'){S.tgtMonth=t.value;S.draftW=null;schedule()}
   else if(t.classList.contains('wi')){const w=currentW();w[t.dataset.emp]=+t.value||0;S.draftW={m:S.tgtMonth,w};schedule()}
   else if(id==='ef-emp'){S.explFilter.emp=t.value;schedule()}else if(id==='ef-st'){S.explFilter.status=t.value;schedule()}
@@ -299,7 +341,7 @@ async function boot(){
   const slow=setTimeout(()=>{if(!S.cfgLoaded){S.loadErr='The data store is slow to answer. Still trying…';render()}},10000);
   const err=e=>{console.error(e);S.loadErr=dbErr(e);schedule()};
   S.db.doc('config/main').onSnapshot(s=>{clearTimeout(slow);S.cfg=s.exists?s.data():null;S.cfgLoaded=true;if(S.cfg)restore();rebuild();schedule()},err);
-  S.db.collection('staff').onSnapshot(q=>{S.staff={};q.docs.forEach(d=>S.staff[d.id]=d.data());S.ver++;rebuild();schedule()},err);
+  S.db.collection('staff').onSnapshot(q=>{S.staff={};q.docs.forEach(d=>S.staff[d.id]=d.data());S.staffLoaded=true;S.ver++;rebuild();schedule()},err);
   S.db.collection('targets').onSnapshot(q=>{S.targets={};q.docs.forEach(d=>S.targets[d.id]=d.data());rebuild();schedule()},err);
   S.db.collection('salesParts').onSnapshot(q=>{if(S.remote)return;S.parts={};q.docs.forEach(d=>S.parts[d.id]=d.data());rebuild();schedule()},err);
   S.db.doc('salesMeta/main').onSnapshot(s=>{if(S.remote)return;S.meta=s.exists?s.data():null;rebuild();schedule()},err);

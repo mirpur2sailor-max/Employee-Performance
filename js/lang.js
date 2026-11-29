@@ -69,7 +69,21 @@ Object.assign(D,{
 'Outlet tab: outlet totals, month outlook, daily chart, sections':'আউটলেট ট্যাব: আউটলেটের মোট, মাসের আউটলুক, দৈনিক চার্ট, সেকশন','Outlet tab: team leaderboard (everyone\'s name and achievement %)':'আউটলেট ট্যাব: টিম লিডারবোর্ড (সবার নাম ও অর্জন %)',
 'Big Basket tab: own invoices by bill size':'বিগ বাস্কেট ট্যাব: নিজের বিল সাইজ অনুযায়ী ইনভয়েস','Coaching tab: own guidance and weekly trend':'কোচিং ট্যাব: নিজের পরামর্শ ও সাপ্তাহিক ধারা','Reports tab: download own report (Excel / PDF)':'রিপোর্ট ট্যাব: নিজের রিপোর্ট ডাউনলোড (Excel / PDF)'
 });
+Object.assign(D,{
+'Check against the sales software':'সেলস সফটওয়্যারের সাথে মিলিয়ে দেখুন',
+"Day-wise totals read straight from the sales file. Compare one column with the software's daily sales.":'দিনভিত্তিক মোট সরাসরি সেলস ফাইল থেকে নেওয়া। সফটওয়্যারের দৈনিক সেলসের সাথে একটি কলাম মিলিয়ে দেখুন।',
+'Use net incl. VAT':'VAT সহ নেট ব্যবহার করুন','Use net ex-VAT':'VAT বাদে নেট ব্যবহার করুন',
+'Invoices':'ইনভয়েস','Sales incl. VAT':'সেলস (VAT সহ)','Returns / exchanges':'রিটার্ন / এক্সচেঞ্জ','Net incl. VAT':'নেট (VAT সহ)','VAT':'VAT','Net ex-VAT':'নেট (VAT বাদে)','In the app':'অ্যাপে',
+'The app counts achievement on the highlighted column (Settings → Sales figure used for achievement). Returns and exchanges are taken off on the day they happen, as in the file.':'অ্যাপ হাইলাইট করা কলাম ধরে অর্জন হিসাব করে (Settings → অর্জনের জন্য ব্যবহৃত সেলস)। রিটার্ন ও এক্সচেঞ্জ ফাইলের মতোই যেদিন হয়েছে সেদিন থেকে বাদ যায়।',
+'These lines are counted in the outlet totals but not in anyone\'s profile. Most are returns or exchanges booked against the original seller (often staff of other outlets). Anyone with a real sale in the last 30 days gets a profile automatically.':'এই লাইনগুলো আউটলেটের মোটে ধরা আছে কিন্তু কারো প্রোফাইলে নেই। বেশিরভাগই আসল বিক্রেতার (প্রায়ই অন্য আউটলেটের স্টাফ) নামে রিটার্ন বা এক্সচেঞ্জ। গত ৩০ দিনে যার আসল সেল আছে তার প্রোফাইল নিজে থেকেই তৈরি হয়।',
+'Type':'ধরন','No ID in report':'রিপোর্টে আইডি নেই','Sales (older than 30 days)':'সেলস (৩০ দিনের বেশি পুরোনো)','Return / exchange only':'শুধু রিটার্ন / এক্সচেঞ্জ','No employee ID in the report':'রিপোর্টে এমপ্লয়ী আইডি নেই',
+'Add them to Team':'টিমে যোগ করুন','Up to 5 new people are added automatically. This many at once is shown here for you to confirm first.':'সর্বোচ্চ ৫ জন নতুন মানুষ নিজে থেকে যোগ হয়। একসাথে এর বেশি হলে আগে আপনার নিশ্চিত করার জন্য এখানে দেখানো হয়।','Not joined yet':'এখনো যোগ দেননি','Resigned':'রিজাইন','Weekly day off':'সাপ্তাহিক ছুটি','Auto-added from sales':'সেলস থেকে স্বয়ংক্রিয়ভাবে যোগ হয়েছে',
+});
 const P=[
+[/^(\d+) people made sales but have no profile$/,m=>`${m[1]} জন সেল করেছেন কিন্তু তাদের প্রোফাইল নেই`],
+[/^(\d[\d,]*) lines in the file have no employee ID; they are included in the outlet totals\.$/,m=>`ফাইলের ${m[1]}টি লাইনে এমপ্লয়ী আইডি নেই; এগুলো আউটলেটের মোটে ধরা আছে।`],
+[/^(\d+) new staff found in the sales file and added to Team: (.+)\. Complete their profiles\.$/,m=>`সেলস ফাইলে ${m[1]} জন নতুন স্টাফ পাওয়া গেছে এবং টিমে যোগ করা হয়েছে: ${m[2]}। তাদের প্রোফাইল সম্পূর্ণ করুন।`],
+[/^· (\d+) profiles updated \(joining date \/ day off\) to match the file$/,m=>`· ফাইলের সাথে মিলিয়ে ${m[1]}টি প্রোফাইল (যোগদানের তারিখ / ডে অফ) আপডেট হয়েছে`],
 [/^Current targets for (.+?) come from (.+)$/,m=>`${m[1]}-এর বর্তমান টার্গেট এসেছে ${m[2]} ফাইল থেকে`],
 [/^Yesterday · (.+)$/,m=>`গতকাল · ${m[1]}`],[/^Latest day · (.+)$/,m=>`সর্বশেষ দিন · ${m[1]}`],[/^My target today · (.+)$/,m=>`আজ আমার টার্গেট · ${m[1]}`],
 [/^outlet target · (\d+) staff on duty$/,m=>`আউটলেট টার্গেট · ${m[1]} জন ডিউটিতে`],

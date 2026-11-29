@@ -1,6 +1,6 @@
 /* ============ shared UI ============ */
 const avatar=(st,cls='')=>html`<span class="av ${cls}">${st&&st.photo?html`<img src="${st.photo}" alt="">`:initials(st&&st.name)}</span>`;
-const personCell=st=>html`<div class="person">${avatar(st)}<div><b>${st.name}</b><span class="muted small">${st.id} · ${st.designation||''}</span></div></div>`;
+const personCell=st=>html`<div class="person">${avatar(st)}<div><b>${st.name}</b><span class="muted small">${st.id} · ${st.designation||''}</span>${st.auto==='sales'&&!st.designation?html`<span class="pill mute small" style="margin-top:2px">Auto-added from sales</span>`:''}</div></div>`;
 function periodBar(){
   const k=S.period.key;const chips=[['today',lastDayLabel()],['week','Week'],['month','Month'],['lastmonth','Last month'],['quarter','Quarter'],['fy','Year (FY)'],['custom','Custom']];
   return html`<div class="card"><div class="pbar">${chips.map(([x,l])=>html`<button class="chip ${k===x?'on':''}" data-act="period" data-arg="${x}">${l}</button>`)}
@@ -127,7 +127,7 @@ function viewTeam(){
 function tgtResultNote(){const R=S.tgtResult;if(!R)return '';
   if(R.busy)return html`<div class="note" style="margin-top:10px">${R.busy}</div>`;
   if(R.error)return html`<div class="note bad" style="margin-top:10px;border-left-color:var(--crit);background:var(--crit-soft)"><b>The target file was not saved.</b> ${R.error} <button class="btn sm" data-act="tgtResClose">OK</button></div>`;
-  return html`<div class="note" style="margin-top:10px;border-left-color:var(--good);background:var(--good-soft)"><b>Targets updated for everyone.</b> ${R.changed.length?R.changed.map(monthLabel).join(', '):'No month changed'}${R.from?' · from '+dLabelY(R.from):''} · month total now ${taka(R.total)}${R.added?` · ${R.added} new staff added to the Team list`:''}${R.skipped.length?` · ${R.skipped.map(monthLabel).join(', ')} left unchanged (before the Apply from date)`:''} <button class="btn sm" data-act="tgtResClose">OK</button></div>`;
+  return html`<div class="note" style="margin-top:10px;border-left-color:var(--good);background:var(--good-soft)"><b>Targets updated for everyone.</b> ${R.changed.length?R.changed.map(monthLabel).join(', '):'No month changed'}${R.from?' · from '+dLabelY(R.from):''} · month total now ${taka(R.total)}${R.added?` · ${R.added} new staff added to the Team list`:''}${R.fixedJ?` · ${R.fixedJ} profiles updated (joining date / day off) to match the file`:''}${R.skipped.length?` · ${R.skipped.map(monthLabel).join(', ')} left unchanged (before the Apply from date)`:''} <button class="btn sm" data-act="tgtResClose">OK</button></div>`;
 }
 function viewTargets(){
   const m=S.tgtMonth;const t=S.targets[m]||{days:{},weights:{}};const n=+monthEnd(m).slice(8);
@@ -140,7 +140,9 @@ function viewTargets(){
   const tmpTargets=Object.assign({},S.targets);const saved=S.targets[m];if(draft||!saved)S.targets[m]={days:t.days,weights:W};delete S.tcache[m];
   const calc=dayTargets(m);
   const DS=S.tgtDayOpen?suggestDayShares(m):null;const dn=+monthEnd(m).slice(8);const dd=Array.from({length:dn},(_,i)=>i+1);
-  const dayCells=s=>DS?dd.map(d=>{const v=DS.out[s.id]&&DS.out[s.id].pct[d];return v==null?html`<td class="r off small">off</td>`:html`<td class="r num small" title="${taka(DS.out[s.id].amt[d])}">${v.toFixed(1)}</td>`}):'';
+  const OFFT={join:['–','Not joined yet'],left:['–','Resigned'],off:['off','Weekly day off']};
+  const offCell=(s,iso,cls)=>{const w=offWhy(s,iso)||'off';const [t2,tt]=OFFT[w];return html`<td class="${cls} off" title="${tt}">${t2}</td>`};
+  const dayCells=s=>DS?dd.map(d=>{const v=DS.out[s.id]&&DS.out[s.id].pct[d];return v==null?offCell(s,`${m}-${pad(d)}`,'r small'):html`<td class="r num small" title="${taka(DS.out[s.id].amt[d])}">${v.toFixed(1)}</td>`}):'';
   const rowsHtml=list.map(s=>{const sg=sug[s.id];const mt=(calc[s.id]||[]).reduce((a,b)=>a+b,0);
     const ex=expMonths(s,m+'-01');
     return html`<tr><td>${personCell(s)}</td><td>${s.section||''}</td><td class="r num">${ex<1?'<1 mo':ex.toFixed(0)+' mo'}</td>
@@ -149,7 +151,7 @@ function viewTargets(){
     <td class="r num">${taka(mt)}</td><td class="r num small muted">${s.dayOff||'–'}</td>${dayCells(s)}</tr>`});
   const days=rangeDays(m+'-01',monthEnd(m));
   const act=list.filter(isActiveNow),left=list.filter(s=>!isActiveNow(s));
-  const mrow=(s,sub)=>html`<tr${sub?raw(' class="subrow"'):''}><td>${sub?raw('&nbsp;&nbsp;'):''}${s.name}</td>${days.map((d,i)=>{const v=(calc[s.id]||[])[i+1]||0;return html`<td class="${v?'':'off'}">${v?(v/1000).toFixed(1)+'k':'off'}</td>`})}<td><b>${short((calc[s.id]||[]).reduce((a,b)=>a+b,0))}</b></td></tr>`;
+  const mrow=(s,sub)=>html`<tr${sub?raw(' class="subrow"'):''}><td>${sub?raw('&nbsp;&nbsp;'):''}${s.name}</td>${days.map((d,i)=>{const v=(calc[s.id]||[])[i+1]||0;return v?html`<td>${(v/1000).toFixed(1)+'k'}</td>`:offCell(s,d,'')})}<td><b>${short((calc[s.id]||[]).reduce((a,b)=>a+b,0))}</b></td></tr>`;
   const matrix=html`<div class="tw" style="max-height:420px"><table class="matrix"><thead><tr><th>Employee</th>${days.map(d=>html`<th title="${WD[dowOf(d)]}">${+d.slice(8)}<br><span style="font-weight:400">${WD[dowOf(d)].slice(0,2)}</span></th>`)}<th>Total</th></tr></thead><tbody>
    <tr><td><b>Outlet target</b></td>${days.map(d=>html`<td><b>${short(+(t.days||{})[+d.slice(8)]||0)}</b></td>`)}<td><b>${short(dt)}</b></td></tr>
    ${act.map(s=>mrow(s))}
@@ -193,15 +195,35 @@ function viewData(){
    ${months.map(([k,v])=>html`<tr><td>${monthLabel(k)}</td><td class="r num">${fmt(v.rows)}</td><td class="r num">${taka(outletMetrics(k+'-01',monthEnd(k)).ach)}</td></tr>`)}</tbody></table></div>
    <p class="small muted">Latest sale date ${S.meta?dLabelY(S.meta.lastDate):'–'} · last file ${S.meta?E(S.meta.source||''):''}${S.meta&&S.meta.uploadedAt?' · uploaded '+new Date(S.meta.uploadedAt).toLocaleString('en-GB'):''}</p>`:html`<div class="empty">Nothing saved yet.</div>`}</div>
   ${Object.keys(un).length?html`<div class="card"><div class="hd"><div><h3 style="margin:0">Sales by IDs that are not in the Team list</h3><span class="small muted">${Object.keys(un).length} IDs · ${taka(Object.values(un).reduce((a,b)=>a+b,0))}</span></div><button class="btn sm" data-act="unToggle" aria-expanded="${String(S.unOpen)}">${S.unOpen?'▾ Hide list':'▸ Show list'}</button></div>
-   ${S.unOpen?html`<p class="small muted">These sales are counted in the outlet totals but not in anyone's profile.</p><div class="tw"><table><thead><tr><th>ID</th><th>Name in report</th><th class="r">Sales</th></tr></thead><tbody>
-   ${Object.entries(un).sort((a,b)=>b[1]-a[1]).map(([id,a])=>html`<tr><td>${id}</td><td>${(S.meta&&S.meta.names&&S.meta.names[id])||''}</td><td class="r num">${taka(a)}</td></tr>`)}</tbody></table></div>`:''}</div>`:''}
+   ${S.unOpen?html`<p class="small muted">These lines are counted in the outlet totals but not in anyone's profile. Most are returns or exchanges booked against the original seller (often staff of other outlets). Anyone with a real sale in the last 30 days gets a profile automatically.</p><div class="tw"><table><thead><tr><th>ID</th><th>Name in report</th><th>Type</th><th class="r">Sales</th></tr></thead><tbody>
+   ${Object.entries(un).sort((a,b)=>b[1]-a[1]).map(([id,a])=>{const w=S.meta&&S.meta.who&&S.meta.who[id];const ty=id===NOID?'No ID in report':w&&w.sale?'Sales (older than 30 days)':'Return / exchange only';return html`<tr><td>${id===NOID?'–':id}</td><td>${(S.meta&&S.meta.names&&S.meta.names[id])||''}</td><td class="small">${ty}</td><td class="r num">${taka(a)}</td></tr>`})}</tbody></table></div>`:''}</div>`:''}
+  ${S.autoPending&&S.autoPending.length?html`<div class="card"><div class="hd"><div><h3 style="margin:0">${S.autoPending.length} people made sales but have no profile</h3><span class="small muted">${S.autoPending.map(id=>((S.meta.names||{})[id]||id)+' ('+id+')').join(', ')}</span></div><button class="btn sm pri" data-act="autoAddAll">Add them to Team</button></div><p class="small muted" style="margin:6px 0 0">Up to 5 new people are added automatically. This many at once is shown here for you to confirm first.</p></div>`:''}
+  ${dayCheckCard()}
   ${syncCard()}`;
+}
+/* day-wise figures straight from the sales file, to compare with the sales software */
+function dayCheckCard(){
+  const D=S.remote&&S.remote.daily;if(!D)return '';
+  const ms=[...new Set(Object.keys(D).map(d=>d.slice(0,7)))].sort();const m=ms.includes(S.chkMonth)?S.chkMonth:ms[ms.length-1];if(!m)return '';
+  const ds=Object.keys(D).filter(d=>d.startsWith(m)).sort();const b=cfg().basis;
+  const row=d=>{const x=D[d];const net=x.sale+x.ret;return {inv:x.inv,sale:x.sale,ret:x.ret,net,vat:x.vat,ex:net-x.vat,app:outletMetrics(d,d).ach}};
+  const R=ds.map(d=>[d,row(d)]);const T=R.reduce((a,[,r])=>{for(const k in r)a[k]=(a[k]||0)+r[k];return a},{});
+  const hl=k=>(k==='net'&&b==='net')||(k==='ex'&&b==='ex')?'background:var(--good-soft);font-weight:600':'';
+  const cells=r=>html`<td class="r num">${fmt(r.inv)}</td><td class="r num">${taka(r.sale)}</td><td class="r num">${taka(r.ret)}</td><td class="r num" style="${hl('net')}">${taka(r.net)}</td><td class="r num">${taka(r.vat)}</td><td class="r num" style="${hl('ex')}">${taka(r.ex)}</td><td class="r num">${taka(r.app)}</td>`;
+  return html`<div class="card"><div class="hd"><div><h3 style="margin:0">Check against the sales software</h3><span class="small muted">Day-wise totals read straight from the sales file. Compare one column with the software's daily sales.</span></div>
+   <div class="row"><select id="chk-m" style="width:130px">${ms.map(x=>html`<option value="${x}" ${x===m?'selected':''}>${monthLabel(x)}</option>`)}</select>
+   <button class="btn sm ${b==='net'?'pri':''}" data-act="setBasis" data-arg="net">Use net incl. VAT</button><button class="btn sm ${b==='ex'?'pri':''}" data-act="setBasis" data-arg="ex">Use net ex-VAT</button></div></div>
+   ${S.remote.noId?html`<p class="small muted" style="margin:0 0 6px">${fmt(S.remote.noId)} lines in the file have no employee ID; they are included in the outlet totals.</p>`:''}
+   <div class="tw" style="max-height:460px"><table><thead><tr><th>Date</th><th class="r">Invoices</th><th class="r">Sales incl. VAT</th><th class="r">Returns / exchanges</th><th class="r">Net incl. VAT</th><th class="r">VAT</th><th class="r">Net ex-VAT</th><th class="r">In the app</th></tr></thead>
+   <tbody>${R.map(([d,r])=>html`<tr><td>${dLabel(d)} <span class="muted small">${WD[dowOf(d)].slice(0,3)}</span></td>${cells(r)}</tr>`)}</tbody>
+   <tfoot><tr><td><b>Total</b></td>${cells(T)}</tr></tfoot></table></div>
+   <p class="small muted" style="margin:8px 0 0">The app counts achievement on the highlighted column (Settings → Sales figure used for achievement). Returns and exchanges are taken off on the day they happen, as in the file.</p></div>`;
 }
 function uploadPreview(){
   const u=S.upload;if(u.error)return html`<div class="note bad" style="margin-top:12px">${u.error}</div>`;
   if(u.busy)return html`<div class="note" style="margin-top:12px">${u.busy}</div>`;
   if(u.kind==='sales'){const r=u.res;
-   return html`<div style="margin-top:14px" class="grid"><div class="note">Read <b>${fmt(r.lines)}</b> lines → <b>${fmt(r.rows.length)}</b> invoices from <b>${dLabelY(r.min)}</b> to <b>${dLabelY(r.max)}</b> · ${r.emps} employees · sales ${taka(r.total)}${r.skipped?` · ${r.skipped} lines without an employee ID skipped`:''}</div>
+   return html`<div style="margin-top:14px" class="grid"><div class="note">Read <b>${fmt(r.lines)}</b> lines → <b>${fmt(r.rows.length)}</b> invoices from <b>${dLabelY(r.min)}</b> to <b>${dLabelY(r.max)}</b> · ${r.emps} employees · sales ${taka(r.total)}${r.noId?` · ${r.noId} lines without an employee ID kept in the outlet total`:''}${r.skipped?` · ${r.skipped} lines without a date skipped`:''}</div>
    <div class="row"><button class="btn pri" data-act="saveSales" ${S.busy?'disabled':''}>Save and update everyone</button><button class="btn" data-act="cancelUpload">Cancel</button></div></div>`;}
   if(u.kind==='target'){const r=u.res;
    return html`<div style="margin-top:14px" class="grid"><div class="note">Found daily targets for <b>${r.months.map(monthLabel).join(', ')}</b> (${r.days} days, total ${taka(r.total)}) and ${r.staff} employees.</div>

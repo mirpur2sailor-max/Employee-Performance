@@ -50,3 +50,9 @@ Supabase -> Table editor -> `kv` -> delete the row `col=config, id=main`, reload
 
 ## Privacy of the repository
 GitHub Pages on a free plan needs a public repository, so everything inside it (including `data/sales.csv` and `data/seed.json`, which holds staff names, mobile numbers and photos) can be opened by anyone who guesses the address. After the first "Load starter data", delete `data/seed.json` from the repository. If employee-wise sales must stay private, host from a private repository (GitHub paid plan, or Cloudflare Pages / Netlify connected to a private repo).
+
+### Sales checks and new staff
+- **Sales Data → Check against the sales software** shows each day's figures straight from the sales file (sales, returns/exchanges, net incl. VAT, VAT, net ex-VAT) next to the figure the app uses. Switch the basis there or in Settings.
+- Lines without an employee ID stay in the outlet totals.
+- Anyone with a real sale in the last 30 days who is not in Team gets a profile automatically (admin's browser only). Return-only or exchange lines never create one. If more than 5 people turn up at once, Sales Data asks you to confirm instead.
+- A target file's figures are kept for new joiners even on days before the joining date saved in their profile; the joining date is moved to match the file.
