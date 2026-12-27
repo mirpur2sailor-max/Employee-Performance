@@ -32,12 +32,20 @@ function trSummary(emp){
 const ST_PILL={approved:['good','Completed'],pending:['warn','Waiting for approval'],rejected:['bad','Returned'],open:['mute','Remaining']};
 const stPill=s=>html`<span class="pill ${ST_PILL[s][0]}">${ST_PILL[s][1]}</span>`;
 
+/* what the employee answered, kept with the request so later question edits do not change it.
+   Requests sent before answers were stored had passed with every answer correct. */
+const trAnswers=(i,r)=>r.answers||i.questions.map(q=>({q:q.q,given:q.o[q.a],right:q.o[q.a],ok:true}));
+const allRight=r=>!r.answers||r.answers.every(a=>a.ok);
+const answerList=(i,r)=>html`<div class="qa">${trAnswers(i,r).map((a,n)=>html`<div class="qar"><span class="mk ${a.ok?'ok':'no'}" role="img" aria-label="${a.ok?'Correct':'Wrong'}">${a.ok?'✓':'✗'}</span>
+   <div class="trt"><b>${n+1}. ${a.q}</b><div><span class="muted">Answer:</span> ${a.given}</div>${a.ok?'':html`<div class="small"><span class="muted">Correct answer:</span> ${a.right}</div>`}</div></div>`)}</div>`;
+const decideBtns=(emp,id,r)=>html`${allRight(r)?html`<button class="btn sm pri" data-act="trApprove" data-arg="${emp}|${id}">Approve</button> `:''}<button class="btn sm ${allRight(r)?'':'pri'}" data-act="trReject" data-arg="${emp}|${id}">Return</button>`;
+
 /* one checklist table, used by the employee tab and by the admin's profile drawer */
 function trChecklist(emp){
   const admin=isAdmin(),f=S.trFilter||'all';
   const action=(i)=>{const s=stateOf(emp,i.id);
     if(admin){
-      if(s==='pending')return html`<button class="btn sm pri" data-act="trApprove" data-arg="${emp}|${i.id}">Approve</button> <button class="btn sm" data-act="trReject" data-arg="${emp}|${i.id}">Return</button>`;
+      if(s==='pending')return decideBtns(emp,i.id,recOf(emp,i.id));
       if(s==='approved')return html`<button class="btn sm" data-act="trUndo" data-arg="${emp}|${i.id}">Undo</button>`;
       return i.type==='admin'?html`<button class="btn sm pri" data-act="trMark" data-arg="${emp}|${i.id}">Mark done</button>`:html`<span class="muted small">${i.questions.length?'Employee test':'No questions yet'}</span>`}
     if(s==='approved'||s==='pending')return '';
@@ -46,7 +54,7 @@ function trChecklist(emp){
   return html`<div class="card"><div class="hd"><h3>Checklist</h3><div class="pbar">${[['all','All'],['open','Remaining'],['pending','Waiting'],['approved','Completed']].map(([k,l])=>html`<button class="chip ${f===k?'on':''}" data-act="trFilter" data-arg="${k}">${l}</button>`)}</div></div>
    ${trAreas().map(a=>{const all=trItems().filter(i=>i.area===a);const list=all.filter(i=>{const s=stateOf(emp,i.id);return f==='all'||s===f||(f==='open'&&s==='rejected')});if(!list.length)return '';
     return html`<div style="margin-top:12px"><div class="row" style="margin-bottom:6px"><b>${a}</b><span class="muted small">Day ${list[0].day||'–'} · ${all.filter(i=>stateOf(emp,i.id)==='approved').length}/${all.length}</span></div>
-     ${list.map(i=>{const r=recOf(emp,i.id);return html`<div class="trrow"><div class="trt">${i.title}${r&&r.s==='rejected'&&r.note?html`<div class="small" style="color:var(--crit)">${r.note}</div>`:''}${r&&r.s==='approved'&&r.decidedAt?html`<div class="small muted">${dLabelY(r.decidedAt.slice(0,10))}</div>`:''}</div>${stPill(stateOf(emp,i.id))}<div class="tra">${action(i)}</div></div>`})}</div>`})}
+     ${list.map(i=>{const r=recOf(emp,i.id);return html`<div class="trrow"><div class="trt">${i.title}${r&&r.s==='rejected'&&r.note?html`<div class="small" style="color:var(--crit)">${r.note}</div>`:''}${r&&r.s==='approved'&&r.decidedAt?html`<div class="small muted">${dLabelY(r.decidedAt.slice(0,10))}</div>`:''}</div>${stPill(stateOf(emp,i.id))}<div class="tra">${action(i)}</div></div>${admin&&r&&r.s==='pending'?answerList(i,r):''}`})}</div>`})}
   </div>`;
 }
 function viewTrainEmp(){
@@ -66,8 +74,9 @@ function viewTrainAdmin(){
   if(!S.progressLoaded)return html`<div class="card"><div class="empty">Loading…</div></div>`;
   const tab=S.trTab||'approve',P=pendingList(),noQ=trItems().filter(i=>i.type==='quiz'&&!i.questions.length).length;
   let body;
-  if(tab==='approve')body=html`<div class="card"><div class="hd"><h3>Waiting for your approval (${P.length})</h3>${P.length?html`<button class="btn sm" data-act="trApproveAll">Approve all</button>`:''}</div>
-    ${P.length?P.map(({s,i,r})=>html`<div class="trrow"><div style="min-width:180px">${personCell(s)}</div><div class="trt">${i.title}<div class="small muted">${i.area} · passed the test ${r.score}/${r.score} · ${new Date(r.at).toLocaleString('en-GB')}</div></div><div class="tra"><button class="btn sm pri" data-act="trApprove" data-arg="${s.id}|${i.id}">Approve</button> <button class="btn sm" data-act="trReject" data-arg="${s.id}|${i.id}">Return</button></div></div>`):html`<div class="empty">Nothing is waiting.</div>`}</div>`;
+  if(tab==='approve'){const ready=P.filter(x=>allRight(x.r)).length;
+    body=html`<div class="card"><div class="hd"><h3>Waiting for your approval (${P.length})</h3>${ready?html`<button class="btn sm" data-act="trApproveAll">Approve all correct (${ready})</button>`:''}</div>
+    ${P.length?P.map(({s,i,r})=>{const a=trAnswers(i,r),n=a.filter(x=>x.ok).length;return html`<div class="trreq"><div class="trrow" style="border:0"><div style="min-width:180px">${personCell(s)}</div><div class="trt"><b>${i.title}</b><div class="small muted">${i.area} · ${new Date(r.at).toLocaleString('en-GB')}</div></div><span class="pill ${n===a.length?'good':'bad'}">${n}/${a.length} correct</span><div class="tra">${decideBtns(s.id,i.id,r)}</div></div>${answerList(i,r)}</div>`}):html`<div class="empty">Nothing is waiting.</div>`}</div>`}
   else if(tab==='staff'){const rows=trStaff().map(s=>({s,x:trStats(s.id)})).sort((a,b)=>b.x.pct-a.x.pct||b.x.done-a.x.done);
     body=html`<div class="card"><h3>Employee progress</h3><p class="small muted" style="margin:0 0 8px">Resigned staff are not listed. Click a name to update admin items.</p><div class="tw"><table><thead><tr><th>Employee</th><th>Section</th><th style="min-width:200px">Progress</th><th class="r">Completed</th><th class="r">Waiting</th><th>Joining details</th></tr></thead><tbody>
     ${rows.map(({s,x})=>html`<tr data-act="profile" data-arg="${s.id}" data-tab="train" tabindex="0"><td>${personCell(s)}</td><td>${s.section||''}</td><td>${trBar(s.id)}</td><td class="r num">${x.done}/${x.total}</td><td class="r num">${x.pending}</td><td>${x.missing.length?html`<span class="pill bad">${x.missing.length} missing</span>`:html`<span class="pill good">Complete</span>`}</td></tr>`)}</tbody></table></div></div>`}
@@ -129,14 +138,13 @@ Object.assign(A,{
   async trSubmit(){
     const M=S.modal,i=M&&trItem(M.id);if(!i||trBusy||S.role!=='emp')return;
     if(i.questions.some((q,n)=>M.ans[n]==null)){M.msg='Answer every question first.';schedule();return}
-    const right=i.questions.filter((q,n)=>M.ans[n]===q.a).length;
-    if(right<i.questions.length){M.msg=`${right} of ${i.questions.length} correct. All answers must be correct. Please study and try again.`;M.ans={};schedule();return}
+    const answers=i.questions.map((q,n)=>({q:q.q,given:q.o[M.ans[n]],right:q.o[q.a],ok:M.ans[n]===q.a}));
     trBusy=true;
-    await guard(async()=>{await setProgress(S.empId,items=>{if((items[i.id]||{}).s!=='approved')items[i.id]={s:'pending',score:right,at:new Date().toISOString()}});S.modal=null},'All correct. Sent to the admin for approval.');
+    await guard(async()=>{await setProgress(S.empId,items=>{if((items[i.id]||{}).s!=='approved')items[i.id]={s:'pending',answers,at:new Date().toISOString()}});S.modal=null},'Answers sent to the admin for checking.');
     trBusy=false;schedule()},
-  async trApprove(a){await decide([a.split('|')],'approved',{},'Approved.')},
-  async trApproveAll(){const P=pendingList();if(!confirm(`Approve all ${P.length} waiting items?`))return;await decide(P.map(x=>[x.s.id,x.i.id]),'approved',{},'Approved.')},
-  async trReject(a){const note=prompt('Why is it returned? (the employee will see this)','');if(note===null)return;await decide([a.split('|')],'rejected',{note},'Returned to the employee.')},
+  async trApprove(a){const [e,i]=a.split('|'),r=recOf(e,i);if(!r||!allRight(r))return;await decide([[e,i]],'approved',{},'Approved.')},
+  async trApproveAll(){const P=pendingList().filter(x=>allRight(x.r));if(!P.length||!confirm(`Approve all ${P.length} items with correct answers?`))return;await decide(P.map(x=>[x.s.id,x.i.id]),'approved',{},'Approved.')},
+  async trReject(a){const [e,i]=a.split('|'),r=recOf(e,i);const note=prompt('Why is it returned? (the employee will see this)',r&&!allRight(r)?'কিছু উত্তর সঠিক হয়নি। বিষয়টি আবার পড়ে পরীক্ষা দিন।':'');if(note===null)return;await decide([a.split('|')],'rejected',{note},'Returned to the employee.')},
   async trMark(a){await decide([a.split('|')],'approved',{by:'admin'},'Updated.')},
   async trUndo(a){if(!confirm('Remove this completion?'))return;await decide([a.split('|')],null,{},'Removed.')},
   async trMarkAll(a){const list=trItems().filter(i=>i.type==='admin'&&stateOf(a,i.id)!=='approved');if(!list.length){toast('All admin items are already done.');return}

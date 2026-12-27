@@ -177,3 +177,9 @@ tr.aggrow td{background:var(--surface2);color:var(--muted);font-style:italic}
 .tra{min-width:112px;text-align:right}
 .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--accent);color:#fff;font-size:11px;line-height:18px;text-align:center}
 .drawer>*{flex-shrink:0}
+
+.trreq{border-top:1px solid var(--line);padding:4px 0 10px}
+.qa{width:100%;display:flex;flex-direction:column;gap:8px;padding:8px 12px;background:var(--surface2);border-radius:8px;margin-bottom:6px}
+.qar{display:flex;gap:10px;align-items:flex-start}
+.mk{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px}
+.mk.ok{background:#17803d} .mk.no{background:#b4232a}
