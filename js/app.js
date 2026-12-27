@@ -8,11 +8,13 @@ function render(){
   else{
     if(S.role==='emp'&&(!S.staff[S.empId]||!canLogin(S.staff[S.empId])||!cfg().staffOpen)){S.role=null;S.empId=null;ssSet('sess',null);setTimeout(()=>toast('Your access has been closed. Please contact your in-charge.',true),50);return render()}
     let v;
-    if(isAdmin()){v={overview:viewOverview,team:viewTeam,targets:viewTargets,data:viewData,bigbasket:viewBig,watch:viewWatch,explain:viewExplain,training:viewTrainAdmin,reports:()=>html`${viewReports()}${profileReportCard()}`,settings:viewSettings}[S.view]();}
+    if(isAdmin()){v={overview:viewOverview,team:viewTeam,targets:viewTargets,data:viewData,bigbasket:viewBig,watch:viewWatch,explain:viewExplain,training:viewTrainAdmin,tasks:viewTasks,score:viewScoreAdmin,reports:()=>html`${viewReports()}${profileReportCard()}`,settings:viewSettings}[S.view]();}
     else{if(!empTabs().some(t=>t[0]===S.empTab))S.empTab='home';
     if(S.empTab==='home')v=viewEmpHome();
     else if(S.empTab==='explainme')v=viewEmpExplain();
     else if(S.empTab==='training')v=viewTrainEmp();
+    else if(S.empTab==='tasks')v=viewTasks();
+    else if(S.empTab==='score')v=viewScoreEmp();
     else if(S.empTab==='outlet')v=viewOverview({outlet:sees('outlet'),board:sees('board')});
     else if(S.empTab==='bb')v=viewBig(S.empId);
     else if(S.empTab==='coach')v=viewEmpCoach();
@@ -350,6 +352,7 @@ async function boot(){
   S.db.collection('followups').onSnapshot(q=>{S.followups=q.docs.map(d=>Object.assign({id:d.id},d.data()));schedule()},()=>{});
   S.db.collection('requests').onSnapshot(q=>{S.requests=q.docs.map(d=>Object.assign({id:d.id},d.data()));derive();schedule()},()=>{});
   subscribeTraining();
+  subscribeTasks();
   S.db.collection('explanations').onSnapshot(q=>{S.explanations=[];q.docs.forEach(d=>(d.data().items||[]).forEach(it=>S.explanations.push(Object.assign({_uid:d.id},it))));derive();schedule()},()=>{});
 }
 let restored=false;

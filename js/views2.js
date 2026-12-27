@@ -236,6 +236,7 @@ function readOnlyDetails(st){const kv=PROFILE_FIELDS.filter(([k])=>!['name','sta
 /* ============ modals ============ */
 function viewModal(){
   const M=S.modal;if(!M)return '';
+  if(M.kind.startsWith('tk'))return tkModal();
   if(M.kind.startsWith('tr'))return trModal();
   if(M.kind==='ask'){const s=S.staff[M.emp];return html`<div class="ov ovc" data-act="closeModal"><div class="modal" id="modal"><h3>Ask ${s.name} for an explanation</h3>
    <div class="f"><label for="rq-msg">Question</label><textarea id="rq-msg">Your sales target is not being met. Please explain what is stopping you and what you will do about it.</textarea></div>
@@ -259,6 +260,7 @@ function viewEmpHome(){
   const first=st.name.split(' ')[0];
   return html`${req.map(r=>html`<div class="note warn"><b>Management has asked for your explanation.</b> ${r.message}${r.due?html` <span class="muted">Reply by ${dLabelY(r.due)}.</span>`:''} <button class="btn sm pri" data-act="empnav" data-arg="explainme" data-req="${r.id}">Respond now</button></div>`)}
   <div class="card"><div class="row" style="flex-wrap:nowrap;gap:14px">${avatar(st,'lg')}<div style="min-width:0"><h2>Hello, ${first}</h2><div class="muted">${st.designation} · ${st.section}</div><div class="small muted">Sales data up to ${dLabelY(S.asOf)}</div></div></div></div>
+  ${tkEmpNotice()}
   ${trEmpNotice()}
   ${periodBar()}
   <div class="kpis"><div class="kpi"><div class="l">My target</div><div class="v">${taka(m.target)}</div></div><div class="kpi"><div class="l">My sales</div><div class="v">${taka(m.ach)}</div><div class="s">${pct(m.pct,1)} achieved</div></div>

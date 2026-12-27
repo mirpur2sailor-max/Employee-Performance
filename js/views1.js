@@ -39,15 +39,15 @@ function viewLogin(){
     <button class="btn pri" data-act="loginAdmin">Open admin panel</button>
     ${S.isOwner?html`<button class="btn sm" data-act="loginTab" data-arg="reset">Forgot password? Reset as page owner</button>`:''}</div>`}</div></div>`;
 }
-function empTabs(){return [['home','My Performance'],['training','My Training'],...(sees('outlet')||sees('board')?[['outlet','Outlet']]:[]),...(sees('bbtab')?[['bb','Big Basket']]:[]),...(sees('guide')?[['coach','Coaching']]:[]),...(sees('reports')?[['reports','Reports']]:[]),['profile','My Profile'],['explainme','Explanations']]}
-const ADMIN_TABS=[['overview','Overview'],['team','Team'],['targets','Targets'],['data','Sales Data'],['bigbasket','Big Basket'],['watch','Watchlist'],['explain','Explanations'],['training','Training'],['reports','Reports'],['settings','Settings']];
+function empTabs(){return [['home','My Performance'],['tasks','My Tasks'],['score','My Score'],['training','My Training'],...(sees('outlet')||sees('board')?[['outlet','Outlet']]:[]),...(sees('bbtab')?[['bb','Big Basket']]:[]),...(sees('guide')?[['coach','Coaching']]:[]),...(sees('reports')?[['reports','Reports']]:[]),['profile','My Profile'],['explainme','Explanations']]}
+const ADMIN_TABS=[['overview','Overview'],['team','Team'],['targets','Targets'],['data','Sales Data'],['bigbasket','Big Basket'],['watch','Watchlist'],['explain','Explanations'],['tasks','Tasks'],['score','Scorecard'],['training','Training'],['reports','Reports'],['settings','Settings']];
 function masthead(){
   const me=S.role==='emp'?S.staff[S.empId]:null;
   const tabs=isAdmin()?ADMIN_TABS:empTabs();
   const cur=isAdmin()?S.view:S.empTab;
   return html`<div class="mast"><div class="mast-row"><div class="brand"><img src="img/logo-white.png" alt="Sailor" class="logo"><span class="pname">Performance Hub<small>${cfg().outlet}</small></span></div><span class="sp"></span>
    <div class="who"><button class="btn sm ghost lang" data-act="setLang" data-arg="${lang()==='bn'?'en':'bn'}" title="Language">${lang()==='bn'?'English':'বাংলা'}</button>${me?avatar(me):''}<span>${isAdmin()?'Administrator':me?me.name:''}</span><button class="btn sm ghost" data-act="logout">Log out</button></div></div>
-   <div class="tabs" role="tablist">${tabs.map(([k,l])=>html`<button class="tab ${cur===k?'on':''}" data-act="${isAdmin()?'nav':'empnav'}" data-arg="${k}" role="tab">${l}${isAdmin()&&k==='training'&&pendingCount()?html`<span class="badge">${pendingCount()}</span>`:''}</button>`)}</div></div>`;
+   <div class="tabs" role="tablist">${tabs.map(([k,l])=>html`<button class="tab ${cur===k?'on':''}" data-act="${isAdmin()?'nav':'empnav'}" data-arg="${k}" role="tab">${l}${isAdmin()&&k==='training'&&pendingCount()?html`<span class="badge">${pendingCount()}</span>`:''}${k==='tasks'&&taskBadge()?html`<span class="badge">${taskBadge()}</span>`:''}</button>`)}</div></div>`;
 }
 
 /* ============ Overview ============ */
@@ -79,7 +79,8 @@ function viewOverview(o={outlet:true,board:true}){
   const secs={};rows.forEach(x=>{const k=x.s.section||'OTHERS';const o=secs[k]||(secs[k]={t:0,a:0,n:0});o.t+=x.m.target;o.a+=x.m.ach;o.n++});
   const known=rows.reduce((a,x)=>a+x.m.ach,0),unk=m.ach-known;
   const P=!emp&&S.view==='overview'?pendingCount():0;
-  return html`${P?html`<div class="note warn"><b>${P} training item(s) are waiting for your approval.</b> <button class="btn sm" data-act="nav" data-arg="training">Open Training</button></div>`:''}${periodBar()}
+  const T=!emp&&S.view==='overview'&&S.tasksLoaded?toReview().length:0;
+  return html`${T?html`<div class="note warn"><b>${T} submitted task(s) are waiting for your review.</b> <button class="btn sm" data-act="nav" data-arg="tasks">Open Tasks</button></div>`:''}${P?html`<div class="note warn"><b>${P} training item(s) are waiting for your approval.</b> <button class="btn sm" data-act="nav" data-arg="training">Open Training</button></div>`:''}${periodBar()}
   ${o.outlet?html`<div class="kpis">
    <div class="kpi"><div class="l">Target</div><div class="v">${taka(m.target)}</div><div class="s">${fmt(rangeDays(from,clipTo(to)).length)} days to date</div></div>
    <div class="kpi"><div class="l">Achieved</div><div class="v">${taka(m.ach)}</div><div class="s">${pct(m.pct,1)} of target</div></div>
