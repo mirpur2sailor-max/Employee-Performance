@@ -8,15 +8,16 @@ function render(){
   else{
     if(S.role==='emp'&&(!S.staff[S.empId]||!canLogin(S.staff[S.empId])||!cfg().staffOpen)){S.role=null;S.empId=null;ssSet('sess',null);setTimeout(()=>toast('Your access has been closed. Please contact your in-charge.',true),50);return render()}
     let v;
-    if(isAdmin()){v={overview:viewOverview,team:viewTeam,targets:viewTargets,data:viewData,bigbasket:viewBig,watch:viewWatch,explain:viewExplain,reports:viewReports,settings:viewSettings}[S.view]();}
+    if(isAdmin()){v={overview:viewOverview,team:viewTeam,targets:viewTargets,data:viewData,bigbasket:viewBig,watch:viewWatch,explain:viewExplain,training:viewTrainAdmin,reports:()=>html`${viewReports()}${profileReportCard()}`,settings:viewSettings}[S.view]();}
     else{if(!empTabs().some(t=>t[0]===S.empTab))S.empTab='home';
     if(S.empTab==='home')v=viewEmpHome();
     else if(S.empTab==='explainme')v=viewEmpExplain();
+    else if(S.empTab==='training')v=viewTrainEmp();
     else if(S.empTab==='outlet')v=viewOverview({outlet:sees('outlet'),board:sees('board')});
     else if(S.empTab==='bb')v=viewBig(S.empId);
     else if(S.empTab==='coach')v=viewEmpCoach();
     else if(S.empTab==='reports')v=viewReports();
-    else{const st=S.staff[S.empId];v=st?html`<div class="card"><div class="row" style="margin-bottom:12px">${avatar(st,'lg')}<div><h2>${st.name}</h2><div class="muted">${st.designation} · ${st.section}</div></div></div></div>${readOnlyDetails(st)}`:'';}}
+    else{const st=S.staff[S.empId];v=st?html`<div class="card"><div class="row" style="margin-bottom:12px">${avatar(st,'lg')}<div><h2>${st.name}</h2><div class="muted">${st.designation} · ${st.section}</div></div></div></div>${trSummary(st.id)}${readOnlyDetails(st)}`:'';}}
     const warn=isAdmin()&&!(window.claude&&window.claude.shared)?html`<div class="note bad" style="border-left-color:var(--crit);background:var(--crit-soft);margin-bottom:12px"><b>This device only.</b> The shared database is not connected, so employees cannot see this data on their own phones yet. Add the Supabase keys in <code>js/config.js</code>.</div>`:'';
     out=html`${masthead()}<main>${warn}${v}</main>${viewDrawer()}${viewModal()}`;
   }
@@ -199,7 +200,7 @@ async function runSeed(){
 /* ============ photo ============ */
 function resizePhoto(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const M=260,k=Math.min(1,M/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.82))};im.onerror=()=>rej(new Error('That image could not be read.'));im.src=fr.result};fr.onerror=()=>rej(new Error('That image could not be read.'));fr.readAsDataURL(file)})}
 const val$=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
-function readStaffForm(){const g=val$;return {name:tcase(g('sd-name')),id:g('sd-id'),designation:g('sd-designation'),section:g('sd-section'),joining:g('sd-joining'),status:g('sd-status')||'Continue',resign:g('sd-resign'),dayOff:g('sd-dayOff'),emptype:g('sd-emptype'),prevexp:g('sd-prevexp'),mobile:g('sd-mobile'),email:g('sd-email'),dob:g('sd-dob'),blood:g('sd-blood'),access:g('sd-access')||'Allowed',emergency:g('sd-emergency'),education:g('sd-education'),address:g('sd-address'),notes:g('sd-notes')}}
+function readStaffForm(){const g=val$;return {name:tcase(g('sd-name')),id:g('sd-id'),designation:g('sd-designation'),section:g('sd-section'),joining:g('sd-joining'),status:g('sd-status')||'Continue',resign:g('sd-resign'),dayOff:g('sd-dayOff'),emptype:g('sd-emptype'),prevexp:g('sd-prevexp'),mobile:g('sd-mobile'),email:g('sd-email'),dob:g('sd-dob'),blood:g('sd-blood'),access:g('sd-access')||'Allowed',emergency:g('sd-emergency'),education:g('sd-education'),address:g('sd-address'),father:g('sd-father'),mother:g('sd-mother'),marital:g('sd-marital'),permaddr:g('sd-permaddr'),nominee:g('sd-nominee'),nomrel:g('sd-nomrel'),nommobile:g('sd-nommobile'),notes:g('sd-notes')}}
 
 /* ============ downloads ============ */
 async function saveFile(name,data){
@@ -348,6 +349,7 @@ async function boot(){
   S.db.doc('codes/main').onSnapshot(s=>{S.codes=s.exists?(s.data().map||{}):{};schedule()},()=>{});
   S.db.collection('followups').onSnapshot(q=>{S.followups=q.docs.map(d=>Object.assign({id:d.id},d.data()));schedule()},()=>{});
   S.db.collection('requests').onSnapshot(q=>{S.requests=q.docs.map(d=>Object.assign({id:d.id},d.data()));derive();schedule()},()=>{});
+  subscribeTraining();
   S.db.collection('explanations').onSnapshot(q=>{S.explanations=[];q.docs.forEach(d=>(d.data().items||[]).forEach(it=>S.explanations.push(Object.assign({_uid:d.id},it))));derive();schedule()},()=>{});
 }
 let restored=false;

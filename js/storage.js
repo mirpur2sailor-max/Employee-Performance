@@ -63,6 +63,7 @@
     const [col, id] = split(path);
     return {
       path, id,
+      async fresh() { return snap(id, await B.get(col, id)); },
       async get() { const c = cache[col]; if (c && c.loaded && id in c.docs) return snap(id, c.docs[id]); return snap(id, await B.get(col, id)); },
       async set(d) { await B.put(col, id, clone(d)); const c = cache[col]; if (c) { c.docs[id] = clone(d); c.sig[id] = 'local' + Date.now(); } setTimeout(() => tick(col, true), 0); },
       async update(d) { const cur = (await B.get(col, id)) || {}; return this.set(Object.assign({}, cur, d)); },

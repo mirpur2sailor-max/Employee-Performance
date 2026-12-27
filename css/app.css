@@ -170,3 +170,10 @@ tr.aggrow td{background:var(--surface2);color:var(--muted);font-style:italic}
 .daysh thead th:first-child{background:var(--surface2);z-index:4}
 .daysh td.off{color:var(--muted);background:var(--surface2)}
 .daysh tfoot td{background:var(--surface2);font-weight:600}
+
+/* joining checklist */
+.trrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--line)}
+.trt{flex:1;min-width:200px;overflow-wrap:anywhere}
+.tra{min-width:112px;text-align:right}
+.badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--accent);color:#fff;font-size:11px;line-height:18px;text-align:center}
+.drawer>*{flex-shrink:0}

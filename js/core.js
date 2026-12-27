@@ -59,7 +59,8 @@ const S={db:null,user:null,dl:null,canEdit:false,isOwner:false,ready:false,loadE
   bb:{thr:10000,mode:'atleast'},tgtMonth:null,draftW:null,upload:null,busy:null,loginTab:'emp',setup:{step:1},
   rep:{cols:{photo:true,personal:true,target:true,sales:true,bb:true},groups:{y:false,m:false,d:false},withLeft:false,section:'',title:'Staff Performance Summary',slabs:true},
   tgtShowLeft:false,tgtDayOpen:false,unOpen:false,hscroll:{},
-  empTab:'home',explFilter:{emp:'',status:''},justSent:null,wlOpen:{}};
+  empTab:'home',explFilter:{emp:'',status:''},justSent:null,wlOpen:{},
+  training:null,progress:{},progressLoaded:false,trTab:'approve',trFilter:'all',pr:{section:'',left:false}};
 const cfg=()=>Object.assign({},DEFAULT_CFG,S.cfg||{});
 const isAdmin=()=>S.role==='admin';
 /* what an employee may see: the first five are on unless switched off, the extra tabs stay off until the admin grants them */
