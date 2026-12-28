@@ -61,7 +61,7 @@ const S={db:null,user:null,dl:null,canEdit:false,isOwner:false,ready:false,loadE
   tgtShowLeft:false,tgtDayOpen:false,unOpen:false,hscroll:{},
   empTab:'home',explFilter:{emp:'',status:''},justSent:null,wlOpen:{},
   training:null,progress:{},progressLoaded:false,trTab:'approve',trFilter:'all',pr:{section:'',left:false},
-  tasks:[],tasksLoaded:false,attendance:{},attLoaded:false,perfCfg:null,tk:{tab:'',draft:null,f:{emp:'',st:''}},
+  tasks:[],tasksLoaded:false,attendance:{},attLoaded:false,perfCfg:null,tk:{tab:'',draft:null,f:{emp:'',st:'',k:'month',from:'',to:''}},
   sp:{k:'month',from:null,to:null},scTab:'rank',attDate:'',attDraft:{},attRange:{emp:'',from:'',to:'',s:'leave'}};
 const cfg=()=>Object.assign({},DEFAULT_CFG,S.cfg||{});
 const isAdmin=()=>S.role==='admin';
@@ -69,8 +69,12 @@ const isAdmin=()=>S.role==='admin';
 const SEES_ON=['rank','eval','days','big','bill'];
 const sees=k=>{const v=(cfg().staffSees||{})[k];return SEES_ON.includes(k)?v!==false:v===true};
 let dirty=false,rafId=0;
-function schedule(){ if(rafId)return; rafId=requestAnimationFrame(()=>{rafId=0;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!/checkbox|radio/.test(a.type)&&$('#app').contains(a)){dirty=true;return}dirty=false;render()})}
-document.addEventListener('focusout',()=>{setTimeout(()=>{const a=document.activeElement;if(dirty&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))){dirty=false;render()}},60)});
+function schedule(){ if(rafId)return; rafId=requestAnimationFrame(()=>{rafId=0;if(pressing){dirty=true;return}const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!/checkbox|radio/.test(a.type)&&$('#app').contains(a)){dirty=true;return}dirty=false;render()})}
+document.addEventListener('focusout',()=>{setTimeout(()=>{const a=document.activeElement;if(dirty&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))){dirty=false;schedule()}},60)});
+/* do not redraw while a button is being pressed, or the press is lost */
+let pressing=false;
+document.addEventListener('pointerdown',e=>{pressing=!!(e.target.closest&&e.target.closest('button,[data-act]'))},true);
+['pointerup','pointercancel','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(!pressing)return;setTimeout(()=>{pressing=false;if(dirty){dirty=false;schedule()}},0)},true));
 function toast(msg,err){const t=document.createElement('div');t.className='toast'+(err?' err':'');t.textContent=lang()==='bn'&&window.tr?tr(msg):msg;document.body.appendChild(t);setTimeout(()=>t.remove(),err?5200:2600)}
 function dbErr(e){const c=e&&e.code;if(c==='invalid_argument'||c==='permission_denied')return 'This change was refused by the data store. Check the Supabase keys and table policies.';return (e&&e.message)||'Something went wrong. Please try again.'}
 async function guard(fn,okMsg){try{const r=await fn();if(okMsg)toast(okMsg);return r}catch(e){console.error(e);toast(dbErr(e),true);return undefined}}

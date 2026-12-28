@@ -187,3 +187,7 @@ tr.aggrow td{background:var(--surface2);color:var(--muted);font-style:italic}
 /* task tracker */
 .picks{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px}
 .pick{flex-wrap:nowrap;align-items:flex-start}
+
+.prprev{max-height:70vh;overflow:auto}
+.prprev td{white-space:nowrap;vertical-align:middle}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left;text-decoration:underline}

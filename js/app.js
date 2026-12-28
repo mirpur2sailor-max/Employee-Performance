@@ -1,6 +1,8 @@
 /* ============ render ============ */
 function render(){
   const app=$('#app');if(!app)return;const sy=window.scrollY;let out;
+  /* the screen is redrawn when data changes; keep the scroll position of panels so it does not jump to the top */
+  const keep=['#drawer','#modal','#pr-prev'].map(k=>{const el=$(k);return el&&[k,el.scrollTop,el.scrollLeft,el.dataset.keep||'']}).filter(Boolean);
   if(!S.ready||(S.db&&!S.cfgLoaded))out=viewLoading();
   else if(!S.db)out=viewNoDb();
   else if(!S.cfg)out=viewSetup();
@@ -26,6 +28,7 @@ function render(){
   app.innerHTML=val(out);
   if(lang()==='bn')applyLang(app);document.documentElement.lang=lang();
   if(sy)window.scrollTo(0,sy);
+  keep.forEach(([k,t,l,id])=>{const el=$(k);if(el&&(el.dataset.keep||'')===id){el.scrollTop=t;el.scrollLeft=l}});
   /* day-by-day history opens on the latest days; a position the user scrolled to is kept until the view changes */
   /* report preview: a second scrollbar above the table, kept in step with the one below */
   $$('.tw.rep',app).forEach(el=>{if(el.scrollWidth<=el.clientWidth)return;const top=document.createElement('div');top.className='topscroll';top.innerHTML='<div></div>';top.firstChild.style.width=el.scrollWidth+'px';el.before(top);
@@ -255,8 +258,10 @@ const A={
     const rec=Object.assign({},cur,f,{photo});if(!photo)delete rec.photo;
     await guard(async()=>{
       if(a==='new'){const code=String(Math.floor(100000+Math.random()*900000));rec.codeHash=await sha(cfg().salt+f.id+':'+code);await S.db.doc('staff/'+f.id).set(rec);await setCode(f.id,code)}
-      else await S.db.doc('staff/'+a).set(rec)},'Profile saved.');
-    S.drawer=a==='new'?{emp:f.id,tab:'perf'}:Object.assign(S.drawer,{photo:undefined});schedule()},
+      else await S.db.doc('staff/'+a).set(rec);return true},'Profile saved.').then(ok=>{
+      /* what was typed stays on the form if saving failed */
+      if(!ok)return;if(a!=='new')S.staff[a]=rec;S.drawer=a==='new'?{emp:f.id,tab:'perf'}:Object.assign(S.drawer,{photo:undefined,formDraft:null})});
+    schedule()},
   tgtMonth(a){S.tgtMonth=a;S.draftW=null;schedule()},
   async saveDays(){const days={};$$('.di').forEach(i=>{const v=+i.value;if(v>0)days[i.dataset.day]=v});const m=S.tgtMonth;const cur=S.targets[m]||{};
     const exact=Object.assign({},cur.exact||{});for(const d in exact)if((+(cur.days||{})[d]||0)!==(+days[d]||0))delete exact[d];
@@ -311,6 +316,8 @@ const A={
 function currentW(){const m=S.tgtMonth;const base=S.draftW&&S.draftW.m===m?S.draftW.w:Object.assign({},latestW(S.targets[m]||{}));return Object.assign({},base)}
 function pickFile(kind){const inp=document.createElement('input');inp.type='file';inp.accept='.xlsx,.xls,.csv';inp.onchange=()=>handleFile(kind,inp.files[0]);inp.click()}
 
+/* every change on the profile form is remembered, so a background refresh cannot wipe it before saving */
+['input','change'].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(S.drawer&&t.id&&t.id.startsWith('sd-')&&t.type!=='file')S.drawer.formDraft=readStaffForm()}));
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;const act=el.dataset.act;
   if((act==='closeDrawer'||act==='closeModal')&&el.classList.contains('ov')&&e.target!==el)return;

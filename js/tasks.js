@@ -78,8 +78,11 @@ function viewTasks(){
   else if(tab==='review')body=html`<div class="card"><h3>Submitted work waiting for review</h3>${taskList(toReview().sort((a,b)=>lastSubmit(a).at.localeCompare(lastSubmit(b).at)),true,'Nothing is waiting.')}</div>`;
   else if(tab==='mine'){const all=tasksFor(S.empId),todo=all.filter(t=>t.status!=='done'),done=all.filter(t=>t.status==='done');
     body=html`<div class="card"><h3>To do</h3>${taskList(todo,false,'No task is waiting for you.')}</div><div class="card"><h3>Completed</h3>${taskList(done.slice(0,50),false,'Nothing completed yet.')}</div>`}
-  else{const F=S.tk.f;let list=S.tasks.filter(t=>(admin||t.by===S.empId)&&(!F.emp||t.empId===F.emp)&&(!F.st||(F.st==='overdue'?overdue(t):t.status===F.st))).sort((a,b)=>b.assignedAt.localeCompare(a.assignedAt));
-    body=html`<div class="card"><div class="hd"><h3>${admin?'All tasks':'Tasks I gave'} (${list.length})</h3><div class="row"><select id="tk-femp" style="width:200px"><option value="">All employees</option>${activeStaff().map(s=>html`<option value="${s.id}" ${F.emp===s.id?'selected':''}>${s.name}</option>`)}</select>
+  else{const F=S.tk.f,list=filteredTasks(),p=taskPeriod();
+    body=html`<div class="card"><div class="pbar">${TK_PERIODS.map(([x,l])=>html`<button class="chip ${F.k===x?'on':''}" data-act="tkPeriod" data-arg="${x}">${l}</button>`)}
+     ${F.k==='custom'?html`<span class="row"><input type="date" id="tk-from" value="${p.a}" style="width:150px"><span class="muted">to</span><input type="date" id="tk-to" value="${p.b}" style="width:150px"></span>`:''}
+     <span class="sp"></span><span class="muted small">${p.label} · by the date the task was given</span></div></div>
+    <div class="card"><div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn pri" data-act="tkXlsx" ${S.busy||!list.length?'disabled':''}>Download Excel</button><button class="btn pri" data-act="tkPdf" ${S.busy||!list.length?'disabled':''}>Download PDF</button></div><div class="hd"><h3>${admin?'All tasks':'Tasks I gave'} (${list.length})</h3><div class="row"><select id="tk-femp" style="width:200px"><option value="">All employees</option>${activeStaff().map(s=>html`<option value="${s.id}" ${F.emp===s.id?'selected':''}>${s.name}</option>`)}</select>
      <select id="tk-fst" style="width:180px">${[['','Any status'],['open','Assigned'],['overdue','Overdue'],['submitted','Waiting for review'],['returned','Returned for correction'],['done','Completed']].map(([v,l])=>html`<option value="${v}" ${F.st===v?'selected':''}>${l}</option>`)}</select></div></div>
      ${taskList(list.slice(0,100),true,'No task found.')}${list.length>100?html`<p class="small muted">Showing the latest 100. Use the filters to find older tasks.</p>`:''}</div>`}
   return html`<div class="sub">${tabs.map(([k,l])=>html`<button class="${tab===k?'on':''}" data-act="tkTab" data-arg="${k}">${l}</button>`)}</div>${body}`;
@@ -107,6 +110,52 @@ function tkEmpNotice(){
 async function editTask(id,fn,msg){
   return guard(async()=>{const ref=S.db.doc('tasks/'+id);const cur=await (ref.fresh?ref.fresh():ref.get());if(!cur.exists)throw new Error('This task no longer exists.');
     const d=cur.data();if(fn(d)===false)throw new Error('This task was already updated. Please look again.');await ref.set(d);const x=Object.assign({id},d);S.tasks=S.tasks.map(t=>t.id===id?x:t);return true},msg);
+}
+
+/* ---- task list period and management report ---- */
+const TK_PERIODS=[['all','All time'],['today','Today'],['week','Week'],['month','Month'],['lastmonth','Last month'],['year','Year (FY)'],['custom','Custom']];
+function taskPeriod(){
+  const F=S.tk.f,t=todayISO(),k=F.k;let a,b;
+  if(k==='all')return {a:'0000-00-00',b:'9999-99-99',label:'All time'};
+  if(k==='today')a=b=t;else if(k==='week'){a=weekStart(t);b=addDays(a,6)}else if(k==='lastmonth'){const m=prevMonth(mk(t));a=m+'-01';b=monthEnd(m)}
+  else if(k==='year'){a=fyStart(t);b=`${+a.slice(0,4)+1}-06-30`}else if(k==='custom'){a=F.from||mk(t)+'-01';b=F.to||t}else{a=mk(t)+'-01';b=monthEnd(mk(t))}
+  return {a,b,label:a===b?dLabelY(a):`${dLabelY(a)} – ${dLabelY(b)}`};
+}
+function filteredTasks(){
+  const F=S.tk.f,p=taskPeriod();
+  return S.tasks.filter(t=>{const d=localDate(t.assignedAt);return (isAdmin()||t.by===S.empId)&&d>=p.a&&d<=p.b&&(!F.emp||t.empId===F.emp)&&(!F.st||(F.st==='overdue'?overdue(t):t.status===F.st))}).sort((a,b)=>b.assignedAt.localeCompare(a.assignedAt));
+}
+function taskReportData(){
+  const list=filteredTasks(),who=id=>S.staff[id]||{name:id,id};
+  const by={};list.forEach(t=>(by[t.empId]||(by[t.empId]=[])).push(t));
+  const summary=Object.keys(by).map(id=>{const s=who(id),l=by[id],done=l.filter(t=>t.status==='done'),avg=done.length?done.reduce((a,t)=>a+t.mark,0)/done.length:null;
+    return [s.name,id,s.designation||'',l.length,done.length,l.filter(t=>t.status==='submitted').length,l.filter(t=>t.status!=='done'&&t.status!=='submitted').length,l.filter(overdue).length,avg==null?'-':+avg.toFixed(1),gradeOf(avg==null?null:Math.round(avg))]}).sort((a,b)=>a[0].localeCompare(b[0]));
+  const detail=list.map(t=>{const s=who(t.empId),last=(t.history||[]).filter(h=>h.a!=='submit').pop(),sub=lastSubmit(t);
+    return [s.name,t.empId,t.title,t.detail||'',t.byName,when(t.assignedAt),when(t.due),sub?when(sub.at):'-',sentLate(t)?'Yes':'-',t.returns||0,overdue(t)?'Overdue':TK_PILL[t.status][1],t.status==='done'?t.mark:'-',t.status==='done'?gradeOf(t.mark):'-',sub&&sub.note||'',last&&last.note||'']});
+  return {summary,detail,totals:{all:list.length,done:list.filter(t=>t.status==='done').length,waiting:list.filter(t=>t.status==='submitted').length,overdue:list.filter(overdue).length}};
+}
+const TK_SUM=['Employee','ID','Designation','Given','Completed','Waiting review','Pending','Overdue','Average mark %','Grade'];
+const TK_DET=['Employee','ID','Task','Instructions','Given by','Given on','Deadline','Submitted','Late','Corrections','Status','Mark %','Grade','Employee note','Reviewer comment'];
+async function buildTaskXlsx(){
+  await loadLib(LIB.excel);const {summary,detail}=taskReportData(),p=taskPeriod(),wb=new ExcelJS.Workbook();wb.creator=cfg().outlet;
+  const sheet=(name,head,rows,widths)=>{const ws=wb.addWorksheet(name,{views:[{state:'frozen',ySplit:3}],pageSetup:{orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0}});ws.columns=widths.map(width=>({width}));
+    ws.getCell(1,1).value=`${name} · ${cfg().outlet}`;ws.getCell(1,1).font={bold:true,size:14,color:{argb:'FF0C3B5E'}};ws.getCell(2,1).value=`Period: ${p.label}`;
+    ws.getRow(3).values=head;ws.getRow(3).eachCell(headFill);ws.getRow(3).height=28;rows.forEach((r,i)=>{ws.getRow(i+4).values=r;ws.getRow(i+4).alignment={vertical:'top',wrapText:true}});
+    ws.autoFilter={from:{row:3,column:1},to:{row:3+rows.length,column:head.length}}};
+  sheet('Task summary',TK_SUM,summary,[26,10,13,8,11,11,9,9,12,7]);
+  sheet('Task details',TK_DET,detail,[22,9,30,32,16,18,18,18,6,11,20,8,7,30,30]);
+  return wb.xlsx.writeBuffer();
+}
+async function buildTaskPdf(){
+  await loadLib(LIB.pdf);await loadLib(LIB.pdft);const {jsPDF}=window.jspdf,{summary,detail,totals}=taskReportData(),p=taskPeriod(),doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+  doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(12,59,94);doc.text(`Task Report · ${cfg().outlet}`,10,13);
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(90);doc.text(`Period (date given): ${p.label}   |   Tasks: ${totals.all}   Completed: ${totals.done}   Waiting review: ${totals.waiting}   Overdue: ${totals.overdue}`,10,19);
+  const base={theme:'grid',styles:{fontSize:7.5,cellPadding:1.4},headStyles:{fillColor:[12,59,94]},margin:{left:10,right:10}};
+  pdfTable(doc,Object.assign({},base,{startY:23,head:[TK_SUM],body:summary}));
+  /* details: instructions and notes are left to the Excel file so the page stays readable */
+  const pick=[0,2,4,5,6,7,9,10,11,12,14],widths=[30,52,18,22,22,22,14,22,13,11,51];
+  pdfTable(doc,Object.assign({},base,{startY:doc.lastAutoTable.finalY+7,head:[pick.map(i=>i===9?'Corr.':TK_DET[i])],body:detail.map(r=>pick.map(i=>r[i])),columnStyles:Object.fromEntries(widths.map((w,i)=>[i,{cellWidth:w}]))}));
+  return doc.output('arraybuffer');
 }
 
 /* ---- attendance ---- */
@@ -217,6 +266,9 @@ async function buildScorePdf(){
 /* ---- actions ---- */
 Object.assign(A,{
   tkTab(a){S.tk.tab=a;schedule()},
+  tkPeriod(a){const p=taskPeriod();if(a==='custom'&&S.tk.f.k!=='all'){S.tk.f.from=p.a;S.tk.f.to=p.b}S.tk.f.k=a;schedule()},
+  async tkXlsx(){S.busy='x';schedule();await guard(async()=>saveFile(`Task_report_${todayISO()}.xlsx`,await buildTaskXlsx()));S.busy=null;schedule()},
+  async tkPdf(){S.busy='x';schedule();await guard(async()=>saveFile(`Task_report_${todayISO()}.pdf`,await buildTaskPdf()));S.busy=null;schedule()},
   tkAll(){const d=S.tk.draft;assignable().forEach(s=>d.sel[s.id]=true);schedule()},
   tkNone(){S.tk.draft.sel={};schedule()},
   async tkAssign(){
@@ -267,6 +319,7 @@ function tkCapture(e){const t=e.target,c=t.classList;
 document.addEventListener('input',tkCapture);document.addEventListener('change',tkCapture);
 document.addEventListener('change',e=>{const t=e.target,id=t.id;
   if(id==='tk-femp'){S.tk.f.emp=t.value;schedule()}else if(id==='tk-fst'){S.tk.f.st=t.value;schedule()}
+  else if((id==='tk-from'||id==='tk-to')&&t.value){S.tk.f[id==='tk-from'?'from':'to']=t.value;if(!(S.tk.f.from>S.tk.f.to)){t.blur();schedule()}}
   else if(id==='at-date'&&t.value){S.attDate=t.value;S.attDraft={};t.blur();schedule()}
   else if((id==='sc-from'||id==='sc-to')&&t.value){S.sp[id==='sc-from'?'from':'to']=t.value;if(S.sp.from<=S.sp.to){t.blur();schedule()}}});
 

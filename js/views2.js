@@ -199,7 +199,7 @@ function perfBlock(emp,staffView){const hideEval=staffView&&!sees('eval'),hideDa
 function detailsForm(st,isNew){
   const f=(id,l,v,t='text',full)=>html`<div class="f ${full?'full':''}"><label for="sd-${id}">${l}</label><input id="sd-${id}" type="${t}" value="${v??''}"></div>`;
   const D=S.drawer;
-  const sel=(id,l,opts,v)=>html`<div class="f"><label for="sd-${id}">${l}</label><select id="sd-${id}">${opts.map(o=>html`<option ${o===v?'selected':''}>${o}</option>`)}</select></div>`;
+  const sel=(id,l,opts,v)=>html`<div class="f"><label for="sd-${id}">${l}</label><select id="sd-${id}">${opts.map(o=>html`<option value="${o}" ${o===v?'selected':''}>${o}</option>`)}</select></div>`;
   const photo=(D&&D.photo!==undefined?D.photo:st.photo)||'';
   const desig=[...new Set([...Object.keys(cfg().desigWeights),st.designation].filter(Boolean))],secs=[...new Set([...Object.keys(cfg().sectionFactors),st.section].filter(Boolean))];
   return html`<div class="card"><div class="row" style="margin-bottom:12px"><span class="av lg">${photo?html`<img src="${photo}" alt="">`:initials(st.name)}</span>
@@ -208,7 +208,7 @@ function detailsForm(st,isNew){
    ${f('joining','Joining date',st.joining,'date')}${sel('status','Status',['Continue','Resigned'],st.status||'Continue')}${sel('access','App access',['Allowed','Blocked'],st.access||'Allowed')}${f('resign','Resign date',st.resign,'date')}${sel('dayOff','Weekly day off',['',...WD],st.dayOff||'')}${sel('emptype','Employment type',[...new Set(['','Permanent','Package',st.emptype||''])],st.emptype||'')}${f('prevexp','Previous experience',st.prevexp)}</div>
    <h3 style="margin:16px 0 8px">Personal</h3><div class="form">${f('mobile','Mobile',st.mobile)}${f('email','Email',st.email,'email')}${f('dob','Date of birth',st.dob,'date')}${f('blood','Blood group',st.blood)}${f('emergency','Emergency contact',st.emergency)}${f('education','Education',st.education)}${f('father','Father\'s name',st.father)}${f('mother','Mother\'s name',st.mother)}${sel('marital','Marital status',['','Unmarried','Married'],st.marital||'')}${f('address','Present address',st.address,'text',1)}${f('permaddr','Permanent address',st.permaddr,'text',1)}${f('nominee','Nominee name',st.nominee)}${f('nomrel','Nominee relation',st.nomrel)}${f('nommobile','Nominee mobile',st.nommobile)}
    <div class="f full"><label for="sd-notes">Notes (admin only)</label><textarea id="sd-notes">${st.notes||''}</textarea></div></div>
-   <div class="row" style="margin-top:14px"><button class="btn pri" data-act="saveStaff" data-arg="${isNew?'new':st.id}">Save profile</button>${isNew?'':html`<button class="btn" data-act="resetCode" data-arg="${st.id}">New access code</button>`}</div></div>`;
+   <div class="row" style="margin-top:14px"><button class="btn pri" data-act="saveStaff" data-arg="${isNew?'new':D.emp}">Save profile</button>${isNew?'':html`<button class="btn" data-act="resetCode" data-arg="${D.emp}">New access code</button>`}</div></div>`;
 }
 function followBlock(emp){
   const list=S.followups.filter(x=>x.empId===emp).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
@@ -224,7 +224,7 @@ function viewDrawer(){
   const isNew=D.emp==='new';const tab=isNew?'details':D.tab;
   const ex=S.explanations.filter(x=>x.empId===D.emp);
   const tabs=isAdmin()?[['perf','Performance'],['train','Training'],['follow','Follow-up'],['expl','Explanations ('+ex.length+')'],['details','Details']]:[['perf','Performance'],['details','Details']];
-  return html`<div class="ov" data-act="closeDrawer"><div class="drawer" role="dialog" aria-label="Staff profile" id="drawer">
+  return html`<div class="ov" data-act="closeDrawer"><div class="drawer" role="dialog" aria-label="Staff profile" id="drawer" data-keep="${D.emp}-${tab}">
    <div class="row" style="flex-wrap:nowrap"><div class="row" style="flex:1;min-width:0;flex-wrap:nowrap">${avatar(st,'lg')}<div style="min-width:0"><h2>${st.name||'New staff'}</h2><div class="muted">${st.designation||''}${st.section?' · '+st.section:''}</div><div class="small muted">ID ${st.id||'–'}${st.joining?' · joined '+dLabelY(st.joining):''}${st.mobile?' · '+st.mobile:''}</div></div></div>${isAdmin()&&!isNew&&tab!=='details'?html`<button class="btn sm pri" data-act="dtab" data-arg="details">Edit profile</button>`:''}<button class="btn" data-act="closeDrawer">Close</button></div>
    ${isNew?'':html`<div class="sub">${tabs.map(([k,l])=>html`<button class="${tab===k?'on':''}" data-act="dtab" data-arg="${k}">${l}</button>`)}</div>`}
    ${!isNew&&tab==='perf'?trSummary(D.emp):''}

@@ -181,11 +181,36 @@ function subscribeTraining(){
 const prStaff=()=>staffList().filter(s=>(S.pr.left||isActiveNow(s))&&(!S.pr.section||s.section===S.pr.section)).sort((a,b)=>(a.section||'').localeCompare(b.section||'')||a.name.localeCompare(b.name));
 function profileReportCard(){
   const secs=[...new Set(staffList().map(s=>s.section).filter(Boolean))],n=prStaff().length;
-  return html`<div class="card"><div class="hd"><h3>Employee profile report (HR)</h3><div class="row"><button class="btn pri" data-act="prXlsx" ${S.busy?'disabled':''}>Download Excel</button><button class="btn pri" data-act="prPdf" ${S.busy?'disabled':''}>Download PDF</button></div></div>
-   <p class="small muted" style="margin:0 0 10px">Photo, all professional and personal details, training progress and grade. Enter details in English so they print correctly in the PDF.</p>
+  return html`<div class="card"><div class="hd"><h3>Employee profile report (HR)</h3><div class="row"><button class="btn" data-act="prPreview">${S.pr.preview?'Hide preview':'Preview'}</button><button class="btn pri" data-act="prXlsx" ${S.busy?'disabled':''}>Download Excel</button><button class="btn pri" data-act="prPdf" ${S.busy?'disabled':''}>Download PDF</button></div></div>
+   <p class="small muted" style="margin:0 0 10px">Photo, all professional and personal details, training progress and grade.</p>
    <div class="form"><div class="f"><label for="pr-sec">Section</label><select id="pr-sec"><option value="">All sections</option>${secs.map(x=>html`<option ${S.pr.section===x?'selected':''}>${x}</option>`)}</select></div>
    <div class="f"><span class="lab">Resigned staff</span><label class="row small" style="min-height:36px"><input type="checkbox" id="pr-left" ${S.pr.left?'checked':''} style="width:auto;min-height:0"> With resigned staff</label></div></div>
-   <p class="small muted" style="margin:8px 0 0">${n} employee(s) will be included.</p></div>`;
+   <p class="small muted" style="margin:8px 0 0">${n} employee(s) will be included.</p>${S.pr.preview?profilePreview():''}</div>`;
+}
+/* the PDF's built-in font has no Bengali letters, so such cells are drawn by the browser and placed as pictures.
+   Columns that may hold Bengali need a fixed cellWidth. */
+const nonLatin=s=>/[^\x00-\xff\u2013\u2014\u2018\u2019\u201c\u201d\u2022]/.test(s);
+function cellPicture(text,wmm,pt,bold){
+  const k=10,lh=pt*0.3528*1.45,cv=document.createElement('canvas'),c=cv.getContext('2d'),font=`${bold?'bold ':''}${pt*0.3528*k}px 'Noto Sans Bengali','Hind Siliguri',Vrinda,sans-serif`;
+  c.font=font;const lines=[];
+  for(const para of text.split('\n')){let line='';for(const word of para.split(' ')){const t=line?line+' '+word:word;if(c.measureText(t).width>wmm*k&&line){lines.push(line);line=word}else line=t}lines.push(line)}
+  cv.width=Math.ceil(wmm*k);cv.height=Math.ceil(lines.length*lh*k);c.font=font;c.fillStyle='#1e1e1e';c.textBaseline='middle';
+  lines.forEach((l,i)=>c.fillText(l,0,(i+0.5)*lh*k,wmm*k));return {url:cv.toDataURL('image/png'),h:lines.length*lh};
+}
+function pdfTable(doc,opt){
+  const st=opt.styles||{},pt=st.fontSize||9,pad=st.cellPadding||1.8,cols=opt.columnStyles||{};
+  doc.autoTable(Object.assign({},opt,{
+    didParseCell(d){const raw=d.cell.raw==null?'':String(d.cell.raw),w=(cols[d.column.index]||{}).cellWidth;
+      if(d.section!=='body'||!w||!nonLatin(raw))return;const p=cellPicture(raw,w-2*pad,pt,false);d.cell.pic=p;d.cell.text=[''];d.cell.styles.minCellHeight=p.h+2*pad},
+    didDrawCell(d){const p=d.cell.pic;if(p)doc.addImage(p.url,'PNG',d.cell.x+pad,d.cell.y+pad,d.cell.width-2*pad,p.h)}}));
+}
+function profilePreview(){
+  const list=prStaff(),cols=PROFILE_FIELDS.filter(([k])=>!['name','id'].includes(k));
+  if(!list.length)return html`<div class="empty">No employee matches.</div>`;
+  const blank=list.reduce((n,s)=>n+(missingFields(s).length?1:0),0);
+  return html`${blank?html`<div class="note warn" style="margin-top:10px">${blank} employee(s) have missing joining details. Empty cells show "–". Click a name to complete the profile.</div>`:''}
+   <div class="tw prprev" id="pr-prev" style="margin-top:10px"><table><thead><tr><th>Photo</th><th>Employee</th>${cols.map(c=>html`<th>${c[1]}</th>`)}<th>Training %</th><th>Grade</th></tr></thead><tbody>
+   ${list.map(s=>{const x=trStats(s.id);return html`<tr><td>${avatar(s,'lg')}</td><td><button class="linkbtn" data-act="profile" data-arg="${s.id}" data-tab="details"><b>${s.name}</b></button><div class="small muted">${s.id}</div></td>${cols.map(([k])=>html`<td>${fieldText(s,k)||'–'}</td>`)}<td class="num">${x.pct}%</td><td>${x.grade}</td></tr>`})}</tbody></table></div>`;
 }
 const headFill=c=>{c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF0C3B5E'}};c.alignment={vertical:'middle',horizontal:'center',wrapText:true}};
 async function buildProfileXlsx(){
@@ -213,7 +238,7 @@ async function buildProfilePdf(){
     doc.setFontSize(12);doc.setTextColor(20);doc.text(s.name||'',14,28);doc.setFont('helvetica','normal');doc.setFontSize(10);
     doc.text(`ID: ${s.id}   |   ${s.designation||''}   |   ${s.section||''}`,14,34);doc.text(`Training progress: ${x.pct}%   |   Grade: ${x.grade}   |   Completed: ${x.done}/${x.total}`,14,40);
     doc.setDrawColor(200);doc.rect(164,22,32,38);if(s.photo){try{const p=doc.getImageProperties(s.photo),k=Math.min(31/p.width,37/p.height);doc.addImage(s.photo,'JPEG',164.5+(31-p.width*k)/2,22.5+(37-p.height*k)/2,p.width*k,p.height*k)}catch(e){}}
-    doc.autoTable({startY:65,theme:'grid',styles:{fontSize:9,cellPadding:1.8},columnStyles:{0:{cellWidth:52,fontStyle:'bold',fillColor:[238,242,246]}},margin:{left:14,right:14},body:PROFILE_FIELDS.map(([k,l])=>[l,fieldText(s,k)||'-'])})});
+    pdfTable(doc,{startY:65,theme:'grid',styles:{fontSize:9,cellPadding:1.8},columnStyles:{0:{cellWidth:52,fontStyle:'bold',fillColor:[238,242,246]},1:{cellWidth:130}},margin:{left:14,right:14},body:PROFILE_FIELDS.map(([k,l])=>[l,fieldText(s,k)||'-'])})});
   return doc.output('arraybuffer');
 }
 /* the outlet's printed checklist, filled in for one employee */
@@ -229,6 +254,7 @@ async function buildChecklistPdf(emp){
   return doc.output('arraybuffer');
 }
 Object.assign(A,{
+  prPreview(){S.pr.preview=!S.pr.preview;schedule()},
   async prXlsx(){S.busy='x';schedule();await guard(async()=>saveFile(`Employee_profile_report_${todayISO()}.xlsx`,await buildProfileXlsx()));S.busy=null;schedule()},
   async prPdf(){S.busy='x';schedule();await guard(async()=>saveFile(`Employee_profile_report_${todayISO()}.pdf`,await buildProfilePdf()));S.busy=null;schedule()},
   async trPrint(a){await guard(async()=>saveFile(`Joining_checklist_${a}.pdf`,await buildChecklistPdf(a)))}
