@@ -40,7 +40,8 @@ function render(){
   if(isAdmin())autoAddFromSales();
 }
 document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.hs){S.hscroll[t.dataset.hs]=t.scrollLeft+t.clientWidth>=t.scrollWidth-4?'end':t.scrollLeft}},true);
-function openProfile(id,tab){S.hscroll={};S.drawer={emp:id,tab:tab||'perf',photo:undefined,formDraft:null};schedule()}
+function openProfile(id,tab){S.hscroll={};const k=ssGet(draftKey(id));let d=null;try{d=JSON.parse(k||'null')}catch(e){}
+  S.drawer={emp:id,tab:tab||'perf',photo:undefined,formDraft:d,restored:!!d,result:null,saving:false};schedule()}
 
 /* ============ parsing uploads ============ */
 const serialToISO=v=>fmtISO(new Date(Math.round((Math.floor(v)-25569)*DAY)));
@@ -214,6 +215,18 @@ async function saveFile(name,data){
 }
 const stamp=()=>`${S.period.from}_to_${clipTo(S.period.to)}`;
 
+/* ============ unsaved profile form ============ */
+/* what is typed is also kept in this browser tab, so it survives a redraw, a closed panel or a page reload until it is saved or discarded */
+const draftKey=id=>'draft:'+id;
+function keepDraft(){const D=S.drawer;if(!D||!document.getElementById('sd-name'))return;D.formDraft=readStaffForm();D.restored=false;D.result=null;ssSet(draftKey(D.emp),JSON.stringify(D.formDraft))}
+function dropDraft(id){ssSet(draftKey(id),null)}
+function shutDrawer(){const D=S.drawer;if(!D)return;
+  if(D.saving)return;
+  if((D.formDraft&&!D.restored)||D.photo!==undefined){
+    if(!confirm(lang()==='bn'?'প্রোফাইলের পরিবর্তন এখনো সেভ হয়নি। সেভ না করে বন্ধ করবেন?':'The profile changes are not saved yet. Close without saving?'))return;
+    dropDraft(D.emp)}
+  S.drawer=null;schedule()}
+
 /* ============ actions ============ */
 const A={
   async syncNow(){const ch=await syncSales(true);toast(S.syncErr?S.syncErr:ch?'New sales loaded.':'Already up to date.',!!S.syncErr)},
@@ -238,7 +251,7 @@ const A={
   async loginAdmin(){const pw=val$('l-pw');if((await sha(cfg().salt+'admin:'+pw))!==cfg().adminHash){toast('Password is not correct.',true);return}
     S.role='admin';S.view='overview';ssSet('sess',JSON.stringify({role:'admin'}));schedule()},
   async ownerSetPw(){const n=val$('l-new');if(n.length<6){toast('Use at least 6 characters.',true);return}if(!S.isOwner)return;await guard(async()=>S.db.doc('config/main').set(Object.assign({},S.cfg,{adminHash:await sha(cfg().salt+'admin:'+n)})),'Password reset.');S.role='admin';S.view='overview';ssSet('sess',JSON.stringify({role:'admin'}));schedule()},
-  logout(){S.role=null;S.empId=null;S.drawer=null;S.modal=null;ssSet('sess',null);schedule()},
+  logout(){try{Object.keys(sessionStorage).filter(k=>k.startsWith('draft:')).forEach(k=>sessionStorage.removeItem(k))}catch(e){};S.role=null;S.empId=null;S.drawer=null;S.modal=null;ssSet('sess',null);schedule()},
   async doSetup(){const o=val$('su-outlet'),p=val$('su-pw'),p2=val$('su-pw2'),seed=$('#su-seed').checked;
     if(p.length<6){toast('Use at least 6 characters for the password.',true);return}if(p!==p2){toast('The two passwords are different.',true);return}
     const salt=uid()+uid();S.busy='Creating…';schedule();
@@ -247,21 +260,36 @@ const A={
     if(seed)await runSeed();S.role='admin';S.view=seed?'overview':'team';ssSet('sess',JSON.stringify({role:'admin'}));schedule()},
   sort(a){S.sort=S.sort.k===a?{k:a,dir:-S.sort.dir}:{k:a,dir:1};schedule()},
   profile(a,el){openProfile(a,el.dataset.tab||'perf')},
-  closeDrawer(){S.drawer=null;schedule()},
+  closeDrawer(){shutDrawer()},
+  discardDraft(){const D=S.drawer;dropDraft(D.emp);D.formDraft=null;D.photo=undefined;D.restored=false;D.result=null;const d=$('#drawer');if(d)d.dataset.keep+='x';schedule()},
   dtab(a){S.drawer.tab=a;schedule()},
   addStaff(a){S.drawer={emp:'new',tab:'details',draft:{id:a&&a!=='undefined'?a:'',name:a&&S.meta&&S.meta.names?S.meta.names[a]||'':'',status:'Continue',joining:S.asOf}};schedule()},
   pickPhoto(){$('#sd-photo').click()},
-  clearPhoto(){S.drawer.formDraft=readStaffForm();S.drawer.photo='';schedule()},
-  async saveStaff(a){const f=readStaffForm();if(!f.name||!/^\d{3,8}$/.test(f.id)){toast('Enter a name and a numeric employee ID.',true);return}
-    if(a==='new'&&S.staff[f.id]){toast('An employee with this ID already exists.',true);return}
-    const cur=a==='new'?{}:S.staff[a];const photo=S.drawer.photo!==undefined?S.drawer.photo:cur.photo||'';
+  clearPhoto(){keepDraft();S.drawer.photo='';schedule()},
+  async saveStaff(a){const D=S.drawer;if(!D||D.saving)return;const bn=lang()==='bn';
+    const fail=m=>{D.saving=false;D.result={ok:false,msg:m};toast(m,true);render()};
+    const f=readStaffForm();if(!f.name||!/^\d{3,8}$/.test(f.id))return fail(bn?'নাম এবং শুধু সংখ্যায় এমপ্লয়ি আইডি দিন।':'Enter a name and a numeric employee ID.');
+    if(a==='new'&&S.staff[f.id])return fail(bn?'এই আইডির কর্মী আগে থেকেই আছে।':'An employee with this ID already exists.');
+    keepDraft();
+    const cur=a==='new'?{}:S.staff[a]||{};const photo=D.photo!==undefined?D.photo:cur.photo||'';
     const rec=Object.assign({},cur,f,{photo});if(!photo)delete rec.photo;
-    await guard(async()=>{
-      if(a==='new'){const code=String(Math.floor(100000+Math.random()*900000));rec.codeHash=await sha(cfg().salt+f.id+':'+code);await S.db.doc('staff/'+f.id).set(rec);await setCode(f.id,code)}
-      else await S.db.doc('staff/'+a).set(rec);return true},'Profile saved.').then(ok=>{
-      /* what was typed stays on the form if saving failed */
-      if(!ok)return;if(a!=='new')S.staff[a]=rec;S.drawer=a==='new'?{emp:f.id,tab:'perf'}:Object.assign(S.drawer,{photo:undefined,formDraft:null})});
-    schedule()},
+    D.saving=true;D.result=null;render();
+    try{
+      const key=a==='new'?f.id:a;let code;
+      if(a==='new'){code=String(Math.floor(100000+Math.random()*900000));rec.codeHash=await sha(cfg().salt+f.id+':'+code)}
+      await S.db.doc('staff/'+key).set(rec);
+      if(code)await setCode(key,code);
+      /* read it back from the server, so "saved" is only shown when it really is there */
+      const got=(await S.db.doc('staff/'+key).fresh()).data();
+      if(!got||Object.keys(f).some(k=>got[k]!==rec[k])||(got.photo||'')!==(rec.photo||''))return fail(bn?'সার্ভার তথ্যটি রাখেনি। লেখা তথ্য ফর্মেই আছে, আবার সেভ দিন।':'The server did not keep the change. Your typing is still in the form; press Save again.');
+      S.staff[key]=got;dropDraft(a);rebuild();
+      const msg=bn?'প্রোফাইল সার্ভারে সেভ হয়েছে':'Profile saved on the server';toast(msg);
+      if(S.drawer!==D)return schedule();
+      if(a==='new')S.drawer={emp:key,tab:'details',formDraft:null,result:{ok:true,msg,at:new Date()}};
+      else Object.assign(D,{saving:false,photo:undefined,formDraft:null,restored:false,result:{ok:true,msg,at:new Date()}});
+      render();
+    }catch(e){console.error(e);fail((bn?'সেভ হয়নি: ':'Not saved: ')+dbErr(e))}
+  },
   tgtMonth(a){S.tgtMonth=a;S.draftW=null;schedule()},
   async saveDays(){const days={};$$('.di').forEach(i=>{const v=+i.value;if(v>0)days[i.dataset.day]=v});const m=S.tgtMonth;const cur=S.targets[m]||{};
     const exact=Object.assign({},cur.exact||{});for(const d in exact)if((+(cur.days||{})[d]||0)!==(+days[d]||0))delete exact[d];
@@ -317,14 +345,16 @@ function currentW(){const m=S.tgtMonth;const base=S.draftW&&S.draftW.m===m?S.dra
 function pickFile(kind){const inp=document.createElement('input');inp.type='file';inp.accept='.xlsx,.xls,.csv';inp.onchange=()=>handleFile(kind,inp.files[0]);inp.click()}
 
 /* every change on the profile form is remembered, so a background refresh cannot wipe it before saving */
-['input','change'].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(S.drawer&&t.id&&t.id.startsWith('sd-')&&t.type!=='file')S.drawer.formDraft=readStaffForm()}));
+['input','change'].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(S.drawer&&t.id&&t.id.startsWith('sd-')&&t.type!=='file')keepDraft()}));
+/* a click on the dark area closes a panel only if the mouse was also pressed there (not when a text selection is dragged out of the panel) */
+let downOn=null;document.addEventListener('pointerdown',e=>{downOn=e.target},true);
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;const act=el.dataset.act;
-  if((act==='closeDrawer'||act==='closeModal')&&el.classList.contains('ov')&&e.target!==el)return;
+  if((act==='closeDrawer'||act==='closeModal')&&el.classList.contains('ov')&&(e.target!==el||(downOn&&downOn!==el)))return;
   if(act==='pick'&&el.id==='dz-sales'){}
   const fn=A[act];if(fn){e.stopPropagation();fn(el.dataset.arg,el)}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr[data-act]'))e.target.click();if(e.key==='Escape'){if(S.modal){S.modal=null;schedule()}else if(S.drawer){S.drawer=null;schedule()}}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr[data-act]'))e.target.click();if(e.key==='Escape'){if(S.modal){S.modal=null;schedule()}else if(S.drawer){shutDrawer()}}
   if(e.key==='Enter'&&e.target.id==='l-code')A.loginEmp();if(e.key==='Enter'&&e.target.id==='l-pw')A.loginAdmin()});
 document.addEventListener('change',async e=>{
   const t=e.target,id=t.id;
@@ -336,7 +366,7 @@ document.addEventListener('change',async e=>{
   else if(id==='rp-title'){S.rep.title=t.value}else if(id==='tf-from'){S.tgtFrom=t.value}else if(id==='rp-left'){S.rep.withLeft=t.checked;schedule()}else if(id==='rp-sec'){S.rep.section=t.value;schedule()}
   else if(t.dataset.rep){S.rep.cols[t.dataset.rep]=t.checked;schedule()}
   else if(t.dataset.repg){S.rep.groups=Object.assign({},S.rep.groups,{[t.dataset.repg]:t.checked});schedule()}
-  else if(id==='sd-photo'&&t.files[0]){try{const d=await resizePhoto(t.files[0]);S.drawer.formDraft=readStaffForm();S.drawer.photo=d;schedule()}catch(err){toast(err.message,true)}}
+  else if(id==='sd-photo'&&t.files[0]){try{const d=await resizePhoto(t.files[0]);keepDraft();S.drawer.photo=d;schedule()}catch(err){toast(err.message,true)}}
 });
 ['dragover','dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{const dz=e.target.closest&&e.target.closest('#dz-sales');if(!dz)return;e.preventDefault();dz.classList.toggle('over',ev==='dragover');if(ev==='drop'){dz.classList.remove('over');handleFile('sales',e.dataTransfer.files[0])}}));
 
@@ -364,3 +394,13 @@ async function boot(){
 }
 let restored=false;
 function restore(){if(restored)return;restored=true;try{const s=JSON.parse(ssGet('sess')||'null');if(s&&s.role==='admin'){S.role='admin'}else if(s&&s.role==='emp'){S.role='emp';S.empId=s.empId}}catch(e){}}
+
+/* tell an already open page that a newer version of the app has been uploaded */
+const APP_VER=13;
+let newVerShown=false;
+async function checkVersion(){
+  if(newVerShown)return;
+  try{const r=await fetch('index.html?t='+Date.now(),{cache:'no-store'});const m=r.ok&&(await r.text()).match(/js\/app\.js\?v=(\d+)/);
+    if(m&&+m[1]>APP_VER){newVerShown=true;const b=document.createElement('button');b.className='newver';b.textContent=lang()==='bn'?'অ্যাপের নতুন আপডেট এসেছে — এখানে চাপ দিয়ে রিলোড করুন':'A new version is available — tap here to reload';b.onclick=()=>location.reload();document.body.appendChild(b)}}catch(e){}
+}
+setInterval(()=>{if(!document.hidden)checkVersion()},300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
