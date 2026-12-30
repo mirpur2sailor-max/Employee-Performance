@@ -10,12 +10,13 @@ function render(){
   else{
     if(S.role==='emp'&&(!S.staff[S.empId]||!canLogin(S.staff[S.empId])||!cfg().staffOpen)){S.role=null;S.empId=null;ssSet('sess',null);setTimeout(()=>toast('Your access has been closed. Please contact your in-charge.',true),50);return render()}
     let v;
-    if(isAdmin()){v={overview:viewOverview,team:viewTeam,targets:viewTargets,data:viewData,bigbasket:viewBig,watch:viewWatch,explain:viewExplain,training:viewTrainAdmin,learn:viewLearn,tasks:viewTasks,score:viewScoreAdmin,reports:()=>html`${viewReports()}${profileReportCard()}`,settings:viewSettings}[S.view]();}
+    if(isAdmin()){v={overview:viewOverview,team:viewTeam,targets:viewTargets,data:viewData,bigbasket:viewBig,watch:viewWatch,explain:viewExplain,training:viewTrainAdmin,learn:viewLearn,booking:viewBooking,tasks:viewTasks,score:viewScoreAdmin,reports:()=>html`${viewReports()}${profileReportCard()}`,settings:viewSettings}[S.view]();}
     else{if(!empTabs().some(t=>t[0]===S.empTab))S.empTab='home';
     if(S.empTab==='home')v=viewEmpHome();
     else if(S.empTab==='explainme')v=viewEmpExplain();
     else if(S.empTab==='training')v=viewTrainEmp();
     else if(S.empTab==='learn')v=viewLearn();
+    else if(S.empTab==='booking')v=viewBooking();
     else if(S.empTab==='tasks')v=viewTasks();
     else if(S.empTab==='score')v=viewScoreEmp();
     else if(S.empTab==='outlet')v=viewOverview({outlet:sees('outlet'),board:sees('board')});
@@ -252,7 +253,7 @@ const A={
   async loginAdmin(){const pw=val$('l-pw');if((await sha(cfg().salt+'admin:'+pw))!==cfg().adminHash){toast('Password is not correct.',true);return}
     S.role='admin';S.view='overview';ssSet('sess',JSON.stringify({role:'admin'}));schedule()},
   async ownerSetPw(){const n=val$('l-new');if(n.length<6){toast('Use at least 6 characters.',true);return}if(!S.isOwner)return;await guard(async()=>S.db.doc('config/main').set(Object.assign({},S.cfg,{adminHash:await sha(cfg().salt+'admin:'+n)})),'Password reset.');S.role='admin';S.view='overview';ssSet('sess',JSON.stringify({role:'admin'}));schedule()},
-  logout(){Object.assign(S.lc,{tab:'courses',course:null,exam:null,edit:null,emp:'',q:'',cat:''});try{Object.keys(sessionStorage).filter(k=>k.startsWith('draft:')).forEach(k=>sessionStorage.removeItem(k))}catch(e){};S.role=null;S.empId=null;S.drawer=null;S.modal=null;ssSet('sess',null);schedule()},
+  logout(){Object.assign(S.bk,{tab:'list',f:'open',q:'',mine:false,draft:null,sq:''});S.modal=null;Object.assign(S.lc,{tab:'courses',course:null,exam:null,edit:null,emp:'',q:'',cat:''});try{Object.keys(sessionStorage).filter(k=>k.startsWith('draft:')).forEach(k=>sessionStorage.removeItem(k))}catch(e){};S.role=null;S.empId=null;S.drawer=null;S.modal=null;ssSet('sess',null);schedule()},
   async doSetup(){const o=val$('su-outlet'),p=val$('su-pw'),p2=val$('su-pw2'),seed=$('#su-seed').checked;
     if(p.length<6){toast('Use at least 6 characters for the password.',true);return}if(p!==p2){toast('The two passwords are different.',true);return}
     const salt=uid()+uid();S.busy='Creating…';schedule();
@@ -392,13 +393,14 @@ async function boot(){
   subscribeTraining();
   subscribeTasks();
   subscribeLearning();
+  subscribeBooking();
   S.db.collection('explanations').onSnapshot(q=>{S.explanations=[];q.docs.forEach(d=>(d.data().items||[]).forEach(it=>S.explanations.push(Object.assign({_uid:d.id},it))));derive();schedule()},()=>{});
 }
 let restored=false;
 function restore(){if(restored)return;restored=true;try{const s=JSON.parse(ssGet('sess')||'null');if(s&&s.role==='admin'){S.role='admin'}else if(s&&s.role==='emp'){S.role='emp';S.empId=s.empId}}catch(e){}}
 
 /* tell an already open page that a newer version of the app has been uploaded */
-const APP_VER=14;
+const APP_VER=15;
 let newVerShown=false;
 async function checkVersion(){
   if(newVerShown)return;

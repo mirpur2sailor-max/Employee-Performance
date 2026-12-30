@@ -239,6 +239,7 @@ function readOnlyDetails(st){const kv=PROFILE_FIELDS.filter(([k])=>!['name','sta
 function viewModal(){
   const M=S.modal;if(!M)return '';
   if(M.kind.startsWith('tk'))return tkModal();
+  if(M.kind.startsWith('bk'))return bkModal();
   if(M.kind.startsWith('tr'))return trModal();
   if(M.kind==='ask'){const s=S.staff[M.emp];return html`<div class="ov ovc" data-act="closeModal"><div class="modal" id="modal"><h3>Ask ${s.name} for an explanation</h3>
    <div class="f"><label for="rq-msg">Question</label><textarea id="rq-msg">Your sales target is not being met. Please explain what is stopping you and what you will do about it.</textarea></div>

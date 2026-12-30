@@ -204,3 +204,16 @@ tr.aggrow td{background:var(--surface2);color:var(--muted);font-style:italic}
 .lc-opt{display:flex;gap:10px;align-items:flex-start;padding:9px 0;cursor:pointer} .lc-opt input{width:auto;min-height:0;margin-top:3px}
 .lc-score{font-size:48px;font-weight:700} .lc-score.good{color:var(--good)} .lc-score.bad{color:var(--crit)}
 .lc-notice{border-top:1px solid var(--line);padding:12px 0}
+
+/* requirement & booking */
+.bk-item{padding:12px 14px}
+.bk-item.due{border-left:4px solid var(--crit)}
+.bk-item .hd{margin-bottom:4px}
+.bk-slip{border:1px solid var(--line);border-radius:8px;padding:4px 12px;margin:10px 0}
+.bk-slip div{display:flex;gap:10px;padding:4px 0;border-top:1px solid var(--line);font-size:13px}
+.bk-slip div:first-child{border-top:0}
+.bk-slip span{flex:0 0 130px;color:var(--muted)}
+.bk-slip b{min-width:0;overflow-wrap:anywhere}
+.bk-photo{display:block;max-width:100%;max-height:320px;border-radius:8px;margin:8px 0}
+.bk-photo.sm{max-height:90px;margin:0}
+a.btn{text-decoration:none}

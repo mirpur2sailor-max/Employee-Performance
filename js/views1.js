@@ -39,15 +39,15 @@ function viewLogin(){
     <button class="btn pri" data-act="loginAdmin">Open admin panel</button>
     ${S.isOwner?html`<button class="btn sm" data-act="loginTab" data-arg="reset">Forgot password? Reset as page owner</button>`:''}</div>`}</div></div>`;
 }
-function empTabs(){return [['home','My Performance'],['tasks','My Tasks'],['score','My Score'],['training','My Training'],['learn','Learning Center'],...(sees('outlet')||sees('board')?[['outlet','Outlet']]:[]),...(sees('bbtab')?[['bb','Big Basket']]:[]),...(sees('guide')?[['coach','Coaching']]:[]),...(sees('reports')?[['reports','Reports']]:[]),['profile','My Profile'],['explainme','Explanations']]}
-const ADMIN_TABS=[['overview','Overview'],['team','Team'],['targets','Targets'],['data','Sales Data'],['bigbasket','Big Basket'],['watch','Watchlist'],['explain','Explanations'],['tasks','Tasks'],['score','Scorecard'],['training','Training'],['learn','Learning Center'],['reports','Reports'],['settings','Settings']];
+function empTabs(){return [['home','My Performance'],['booking','Booking'],['tasks','My Tasks'],['score','My Score'],['training','My Training'],['learn','Learning Center'],...(sees('outlet')||sees('board')?[['outlet','Outlet']]:[]),...(sees('bbtab')?[['bb','Big Basket']]:[]),...(sees('guide')?[['coach','Coaching']]:[]),...(sees('reports')?[['reports','Reports']]:[]),['profile','My Profile'],['explainme','Explanations']]}
+const ADMIN_TABS=[['overview','Overview'],['team','Team'],['booking','Booking'],['targets','Targets'],['data','Sales Data'],['bigbasket','Big Basket'],['watch','Watchlist'],['explain','Explanations'],['tasks','Tasks'],['score','Scorecard'],['training','Training'],['learn','Learning Center'],['reports','Reports'],['settings','Settings']];
 function masthead(){
   const me=S.role==='emp'?S.staff[S.empId]:null;
   const tabs=isAdmin()?ADMIN_TABS:empTabs();
   const cur=isAdmin()?S.view:S.empTab;
   return html`<div class="mast"><div class="mast-row"><div class="brand"><img src="img/logo-white.png" alt="Sailor" class="logo"><span class="pname">Performance Hub<small>${cfg().outlet}</small></span></div><span class="sp"></span>
    <div class="who"><button class="btn sm ghost lang" data-act="setLang" data-arg="${lang()==='bn'?'en':'bn'}" title="Language">${lang()==='bn'?'English':'বাংলা'}</button>${me?avatar(me):''}<span>${isAdmin()?'Administrator':me?me.name:''}</span><button class="btn sm ghost" data-act="logout">Log out</button></div></div>
-   <div class="tabs" role="tablist">${tabs.map(([k,l])=>html`<button class="tab ${cur===k?'on':''}" data-act="${isAdmin()?'nav':'empnav'}" data-arg="${k}" role="tab">${l}${isAdmin()&&k==='training'&&pendingCount()?html`<span class="badge">${pendingCount()}</span>`:''}${k==='learn'&&learnBadge()?html`<span class="badge">${learnBadge()}</span>`:''}${k==='tasks'&&taskBadge()?html`<span class="badge">${taskBadge()}</span>`:''}</button>`)}</div></div>`;
+   <div class="tabs" role="tablist">${tabs.map(([k,l])=>html`<button class="tab ${cur===k?'on':''}" data-act="${isAdmin()?'nav':'empnav'}" data-arg="${k}" role="tab">${l}${isAdmin()&&k==='training'&&pendingCount()?html`<span class="badge">${pendingCount()}</span>`:''}${k==='booking'&&bookingBadge()?html`<span class="badge">${bookingBadge()}</span>`:''}${k==='learn'&&learnBadge()?html`<span class="badge">${learnBadge()}</span>`:''}${k==='tasks'&&taskBadge()?html`<span class="badge">${taskBadge()}</span>`:''}</button>`)}</div></div>`;
 }
 
 /* ============ Overview ============ */

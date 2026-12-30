@@ -1,6 +1,8 @@
 /* ============ Task tracker, attendance and performance scorecard ============ */
-const PERF_DEFAULT={w:{att:10,task:20,sales:70},late:0.5,absent:1,leave:0.5,perReturn:10,latePen:0,assigners:{}};
-const perfCfg=()=>Object.assign({},PERF_DEFAULT,S.perfCfg||{});
+const PERF_DEFAULT={w:{att:10,task:20,sales:65,req:5},late:0.5,absent:1,leave:0.5,perReturn:10,latePen:0,assigners:{}};
+const perfCfg=()=>{const c=Object.assign({},PERF_DEFAULT,S.perfCfg||{});
+  /* marking rules saved before requirements counted: 5 marks move from sales to requirements */
+  if(c.w.req==null)c.w=Object.assign({},c.w,{sales:Math.max(0,c.w.sales-5),req:5});return c};
 const myPerm=()=>S.role==='emp'?perfCfg().assigners[S.empId]:null;
 const canAssign=()=>isAdmin()||!!myPerm();
 const canReview=t=>isAdmin()||!!(myPerm()&&myPerm().review&&t.by===S.empId&&t.empId!==S.empId);
@@ -62,7 +64,7 @@ function ruleCard(){
   return html`<div class="card"><h3>Marking rules</h3><div class="form">
    ${f('perReturn','Marks taken off per correction (%)',c.perReturn)}${f('latePen','Marks taken off for late delivery (%)',c.latePen)}
    ${f('late','Each late day counts as (days lost)',c.late,0.25)}${f('absent','Each absent day counts as (days lost)',c.absent,0.25)}${f('leave','Each leave day counts as (days lost)',c.leave,0.25)}
-   ${f('w_att','Attendance marks',c.w.att)}${f('w_task','Task marks',c.w.task)}${f('w_sales','Sales marks',c.w.sales)}</div>
+   ${f('w_att','Attendance marks',c.w.att)}${f('w_task','Task marks',c.w.task)}${f('w_sales','Sales marks',c.w.sales)}${f('w_req','Requirement marks',c.w.req)}</div>
    <div style="margin-top:10px"><button class="btn pri" data-act="tkSaveRules">Save rules</button></div></div>`;
 }
 function viewTasks(){
@@ -178,14 +180,25 @@ function taskStats(emp,a,b){
   const marks=[];let done=0,missed=0;list.forEach(t=>{if(t.status==='done'){done++;marks.push(t.mark)}else if(overdue(t)){missed++;marks.push(0)}});
   return {given:list.length,done,missed,avg:marks.length?marks.reduce((x,y)=>x+y,0)/marks.length:null,list};
 }
+/* customer requirements taken against the monthly target, shared out over the days of the period that have passed */
+function reqStats(st,a,b){
+  const o={n:0,need:0,ratio:null};if(!S.reqsLoaded)return o;
+  const c=bkCfg(),t=todayISO(),inP=r=>r.date>=a&&r.date<=b;
+  if(!S.reqs.some(inP))return o; /* not in use in this period */
+  o.n=S.reqs.filter(r=>r.empId===st.id&&inP(r)&&(c.basis==='collected'?r.status==='collected':r.status!=='cancelled')).length;
+  let from=st.joining&&st.joining>a?st.joining:a,to=b<t?b:t;if(st.resign&&st.resign<to)to=st.resign;if(from>to)return o;
+  o.need=Math.max(1,Math.round(c.target*rangeDays(from,to).length/30.4));o.ratio=Math.min(1,o.n/o.need);return o;
+}
 /* a part with nothing to measure (no task, no target) is left out and the rest is scaled to 100 */
 function scoreOf(st,a,b){
   const c=perfCfg(),att=attendanceStats(st,a,b),tk=taskStats(st.id,a,b),sm=empMetrics(st.id,a,b);
-  const part=(r,w)=>r==null?null:r*w;
-  const o={st,att,tk,sm,a:part(att.ratio,c.w.att),t:part(tk.avg==null?null:tk.avg/100,c.w.task),s:part(sm.pct==null?null:Math.min(100,sm.pct)/100,c.w.sales)};
-  const got=[[o.a,c.w.att],[o.t,c.w.task],[o.s,c.w.sales]].filter(x=>x[0]!=null),max=got.reduce((x,y)=>x+y[1],0);
-  o.max=max;o.total=max?got.reduce((x,y)=>x+y[0],0)/max*(c.w.att+c.w.task+c.w.sales):null;
-  o.pct=o.total==null?null:o.total/(c.w.att+c.w.task+c.w.sales)*100;return o;
+  const part=(r,w)=>r==null?null:r*w,rq=reqStats(st,a,b),full=c.w.att+c.w.task+c.w.sales+c.w.req;
+  /* requirement marks are part of selling: only staff who are marked on sales are marked on them */
+  if(sm.pct==null)rq.ratio=null;
+  const o={st,att,tk,sm,rq,r:part(rq.ratio,c.w.req),a:part(att.ratio,c.w.att),t:part(tk.avg==null?null:tk.avg/100,c.w.task),s:part(sm.pct==null?null:Math.min(100,sm.pct)/100,c.w.sales)};
+  const got=[[o.a,c.w.att],[o.t,c.w.task],[o.s,c.w.sales],[o.r,c.w.req]].filter(x=>x[0]!=null),max=got.reduce((x,y)=>x+y[1],0);
+  o.max=max;o.total=max?got.reduce((x,y)=>x+y[0],0)/max*full:null;
+  o.pct=o.total==null?null:o.total/full*100;return o;
 }
 function scorePeriod(){
   const p=S.sp,t=todayISO(),k=p.k;let a,b;
@@ -203,10 +216,10 @@ const num1=v=>v==null?'–':v.toFixed(1);
 const ranking=()=>{const p=scorePeriod();return activeStaff().map(s=>scoreOf(s,p.a,p.b)).sort((x,y)=>(y.total??-1)-(x.total??-1))};
 function scoreTable(rows,rank){
   const w=perfCfg().w;
-  return html`<div class="tw rep"><table><thead><tr>${rank?html`<th>Rank</th>`:''}<th>Employee</th><th class="r">Working days</th><th class="r">Late</th><th class="r">Absent</th><th class="r">Leave</th><th class="r">Attendance /${w.att}</th><th class="r">Tasks</th><th class="r">Done</th><th class="r">Missed</th><th class="r">Task /${w.task}</th><th class="r">Sales Ach %</th><th class="r">Sales /${w.sales}</th><th class="r">Total /${w.att+w.task+w.sales}</th><th>Grade</th></tr></thead><tbody>
-  ${rows.map((x,i)=>html`<tr>${rank?html`<td class="num"><b>${x.total==null?'–':i+1}</b></td>`:''}<td>${personCell(x.st)}</td><td class="r num">${x.att.work}</td><td class="r num">${x.att.late}</td><td class="r num">${x.att.absent}</td><td class="r num">${x.att.leave}</td><td class="r num">${num1(x.a)}</td><td class="r num">${x.tk.given}</td><td class="r num">${x.tk.done}</td><td class="r num">${x.tk.missed}</td><td class="r num">${num1(x.t)}</td><td class="r num">${pct(x.sm.pct)}</td><td class="r num">${num1(x.s)}</td><td class="r num"><b>${num1(x.total)}</b></td><td>${gradeOf(x.pct)}</td></tr>`)}</tbody></table></div>`;
+  return html`<div class="tw rep"><table><thead><tr>${rank?html`<th>Rank</th>`:''}<th>Employee</th><th class="r">Working days</th><th class="r">Late</th><th class="r">Absent</th><th class="r">Leave</th><th class="r">Attendance /${w.att}</th><th class="r">Tasks</th><th class="r">Done</th><th class="r">Missed</th><th class="r">Task /${w.task}</th><th class="r">Sales Ach %</th><th class="r">Sales /${w.sales}</th><th class="r">Requirements</th><th class="r">Req. /${w.req}</th><th class="r">Total /${w.att+w.task+w.sales+w.req}</th><th>Grade</th></tr></thead><tbody>
+  ${rows.map((x,i)=>html`<tr>${rank?html`<td class="num"><b>${x.total==null?'–':i+1}</b></td>`:''}<td>${personCell(x.st)}</td><td class="r num">${x.att.work}</td><td class="r num">${x.att.late}</td><td class="r num">${x.att.absent}</td><td class="r num">${x.att.leave}</td><td class="r num">${num1(x.a)}</td><td class="r num">${x.tk.given}</td><td class="r num">${x.tk.done}</td><td class="r num">${x.tk.missed}</td><td class="r num">${num1(x.t)}</td><td class="r num">${pct(x.sm.pct)}</td><td class="r num">${num1(x.s)}</td><td class="r num">${x.rq.n}</td><td class="r num">${num1(x.r)}</td><td class="r num"><b>${num1(x.total)}</b></td><td>${gradeOf(x.pct)}</td></tr>`)}</tbody></table></div>`;
 }
-const scoreNote=()=>html`<p class="small muted" style="margin:8px 0 0">A part with nothing to measure (no marked task or no sales target) shows "–" and the other parts are scaled to 100. Days with no attendance entry count as present.</p>`;
+const scoreNote=()=>html`<p class="small muted" style="margin:8px 0 0">A part with nothing to measure (no marked task, no sales target or no requirement in use) shows "–" and the other parts are scaled to 100. Days with no attendance entry count as present.</p>`;
 const dlBtns=()=>html`<div class="row"><button class="btn pri" data-act="scXlsx" ${S.busy?'disabled':''}>Download Excel</button><button class="btn pri" data-act="scPdf" ${S.busy?'disabled':''}>Download PDF</button></div>`;
 function viewScoreAdmin(){
   if(!S.tasksLoaded||!S.attLoaded)return html`<div class="card"><div class="empty">Loading…</div></div>`;
@@ -229,8 +242,8 @@ function viewScoreEmp(){
   const p=scorePeriod(),x=scoreOf(st,p.a,p.b),w=perfCfg().w;
   const kpi=(l,v,m,s)=>html`<div class="kpi"><div class="l">${l}</div><div class="v">${num1(v)} <span class="muted small">/ ${m}</span></div><div class="s">${s}</div></div>`;
   const dates=Object.entries((S.attendance[st.id]||{}).days||{}).filter(([d])=>d>=p.a&&d<=p.b).sort();
-  return html`${scoreBar()}<div class="kpis"><div class="kpi"><div class="l">Total score</div><div class="v">${num1(x.total)} <span class="muted small">/ ${w.att+w.task+w.sales}</span></div><div class="s">Grade ${gradeOf(x.pct)}</div></div>
-    ${kpi('Attendance',x.a,w.att,`${x.att.work} working days · ${x.att.late} late · ${x.att.absent} absent · ${x.att.leave} leave`)}${kpi('Tasks',x.t,w.task,`${x.tk.given} given · ${x.tk.done} done · average ${x.tk.avg==null?'–':Math.round(x.tk.avg)+'%'}`)}${kpi('Sales',x.s,w.sales,`${pct(x.sm.pct,1)} of target`)}</div>
+  return html`${scoreBar()}<div class="kpis"><div class="kpi"><div class="l">Total score</div><div class="v">${num1(x.total)} <span class="muted small">/ ${w.att+w.task+w.sales+w.req}</span></div><div class="s">Grade ${gradeOf(x.pct)}</div></div>
+    ${kpi('Attendance',x.a,w.att,`${x.att.work} working days · ${x.att.late} late · ${x.att.absent} absent · ${x.att.leave} leave`)}${kpi('Tasks',x.t,w.task,`${x.tk.given} given · ${x.tk.done} done · average ${x.tk.avg==null?'–':Math.round(x.tk.avg)+'%'}`)}${kpi('Sales',x.s,w.sales,`${pct(x.sm.pct,1)} of target`)}${kpi('Requirements',x.r,w.req,`${x.rq.n} taken · target ${x.rq.need||bkCfg().target}`)}</div>
    <div class="card"><div class="hd"><h3>My performance report</h3>${dlBtns()}</div>${scoreTable([x],false)}${scoreNote()}</div>
    <div class="card"><h3>Tasks in this period</h3>${taskList(x.tk.list,false,'No task in this period.')}</div>
    <div class="card"><h3>Late, absent and leave days</h3>${dates.length?html`<div class="row">${dates.map(([d,s])=>html`<span class="pill ${s==='absent'?'crit':'warn'}">${dLabelY(d)} · ${ATT.find(a=>a[0]===s)[1]}</span>`)}</div>`:html`<div class="empty">None recorded.</div>`}</div>`;
@@ -239,8 +252,8 @@ function viewScoreEmp(){
 /* ---- score reports ---- */
 function scoreData(){
   const rows=isAdmin()?ranking():[(p=>scoreOf(S.staff[S.empId],p.a,p.b))(scorePeriod())],w=perfCfg().w,r1=v=>v==null?'-':+v.toFixed(1);
-  const head=['Rank','Employee','ID','Designation','Working days','Late','Absent','Leave',`Attendance /${w.att}`,'Tasks','Done','Missed',`Task /${w.task}`,'Sales Ach %',`Sales /${w.sales}`,`Total /${w.att+w.task+w.sales}`,'Grade'];
-  const body=rows.map((x,i)=>[isAdmin()?i+1:'-',x.st.name,x.st.id,x.st.designation||'',x.att.work,x.att.late,x.att.absent,x.att.leave,r1(x.a),x.tk.given,x.tk.done,x.tk.missed,r1(x.t),x.sm.pct==null?'-':r1(x.sm.pct),r1(x.s),r1(x.total),gradeOf(x.pct)]);
+  const head=['Rank','Employee','ID','Designation','Working days','Late','Absent','Leave',`Attendance /${w.att}`,'Tasks','Done','Missed',`Task /${w.task}`,'Sales Ach %',`Sales /${w.sales}`,'Requirements',`Req. /${w.req}`,`Total /${w.att+w.task+w.sales+w.req}`,'Grade'];
+  const body=rows.map((x,i)=>[isAdmin()?i+1:'-',x.st.name,x.st.id,x.st.designation||'',x.att.work,x.att.late,x.att.absent,x.att.leave,r1(x.a),x.tk.given,x.tk.done,x.tk.missed,r1(x.t),x.sm.pct==null?'-':r1(x.sm.pct),r1(x.s),x.rq.n,r1(x.r),r1(x.total),gradeOf(x.pct)]);
   return {rows,head,body};
 }
 async function buildScoreXlsx(){
@@ -248,7 +261,7 @@ async function buildScoreXlsx(){
   const sheet=(name,h,data,widths)=>{const ws=wb.addWorksheet(name,{views:[{state:'frozen',ySplit:3}]});ws.columns=widths.map(width=>({width}));
     ws.getCell(1,1).value=`${name} · ${cfg().outlet}`;ws.getCell(1,1).font={bold:true,size:14,color:{argb:'FF0C3B5E'}};ws.getCell(2,1).value=`Period: ${p.label} (${p.days} days)`;
     ws.getRow(3).values=h;ws.getRow(3).eachCell(headFill);ws.getRow(3).height=28;data.forEach((r,i)=>{ws.getRow(i+4).values=r;ws.getRow(i+4).alignment={vertical:'top',wrapText:true}})};
-  sheet('Performance score',head,body,[6,26,10,13,9,7,8,7,12,7,7,8,10,11,10,11,7]);
+  sheet('Performance score',head,body,[6,26,10,13,9,7,8,7,12,7,7,8,10,11,10,13,9,11,7]);
   sheet('Task record',['Employee','ID','Task','Given by','Given on','Deadline','Submitted','Corrections','Status','Mark %','Grade'],
     rows.flatMap(x=>x.tk.list.map(t=>[x.st.name,x.st.id,t.title,t.byName,when(t.assignedAt),when(t.due),lastSubmit(t)?when(lastSubmit(t).at):'-',t.returns||0,overdue(t)?'Overdue':TK_PILL[t.status][1],t.status==='done'?t.mark:'-',t.status==='done'?gradeOf(t.mark):'-'])),[24,10,40,18,19,19,19,11,22,8,7]);
   const names={late:'Late',absent:'Absent',leave:'Leave'};
