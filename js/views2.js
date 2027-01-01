@@ -5,7 +5,7 @@ function viewExplain(){
   list=list.filter(x=>(!f.emp||x.empId===f.emp)&&(!f.status||x.status===f.status));
   const pend=S.requests.filter(r=>r.status==='open');
   return html`<div class="card"><div class="hd"><h3>Employee explanations</h3><div class="row">
-   <select id="ef-emp" style="width:200px"><option value="">All employees</option>${staffList().map(s=>html`<option value="${s.id}" ${f.emp===s.id?'selected':''}>${s.name}</option>`)}</select>
+   <select id="ef-emp" style="width:200px"><option value="">All employees</option>${splitGone(staffList(),s=>s).map((g,i)=>{const o=g.map(s=>html`<option value="${s.id}" ${f.emp===s.id?'selected':''}>${s.name}</option>`);return i&&g.length?html`<optgroup label="Resigned staff">${o}</optgroup>`:o})}</select>
    <select id="ef-st" style="width:130px"><option value="">Any status</option>${['open','reviewed','closed'].map(x=>html`<option ${f.status===x?'selected':''}>${x}</option>`)}</select>
    <button class="btn" data-act="exportExpl">Download report (Excel)</button></div></div>
    <p class="muted small" style="margin:0 0 10px">Only administrators can read or correct what employees submit. Employees cannot see each other's explanations.</p>
@@ -35,7 +35,8 @@ function reportRows(){
   const all=pool.map(s=>({s,m:empMetrics(s.id,from,to),g:G.map(x=>empMetrics(s.id,x.a,x.b))}))
     .filter(x=>!isAdmin()||isActiveNow(x.s)||[x.m,...x.g].some(y=>y.ach||y.target))
     .sort((a,b)=>((b.g[0]||b.m).pct??-1)-((a.g[0]||a.m).pct??-1));
-  if(!isAdmin()||R.withLeft)return all;
+  if(!isAdmin())return all;
+  if(R.withLeft)return splitGone(all).flat();
   /* resigned staff are folded into one row so the totals still match */
   const act=all.filter(x=>isActiveNow(x.s)),left=all.filter(x=>!isActiveNow(x.s));
   if(!left.length)return act;
@@ -60,10 +61,10 @@ function viewReports(){
    <div class="f full"><span class="lab">Also show target and achievement for</span><div class="row">${cg('y','Year (FY to date)')}${cg('m','Month (to date)')}${cg('d','Day (last day)')}</div></div></div>
    <p class="muted small" style="margin:10px 0 0">The report covers <b>${periodLabel()}</b>. Change the period above before downloading.</p>
    ${G.length>1||(G.length&&G[0].k!=='p')?html`<p class="muted small" style="margin:4px 0 0">Year, Month and Day end on the last day of the selected period. Invoices, average bill and big baskets are for the selected period.</p>`:''}</div>
-  <div class="card"><h3>Preview</h3>${!R.withLeft&&rows.some(x=>x.agg)?html`<p class="small muted" style="margin:0 0 8px">Staff who have resigned are shown together in one row so the totals still match. Tick "With resigned staff" to list each person.</p>`:''}<div class="tw rep"><table><thead>
+  <div class="card"><h3>Preview</h3>${R.withLeft?html`<p style="margin:0 0 8px"><button class="btn sm" data-act="repLeft">▾ <span>Fold resigned staff</span></button></p>`:''}${!R.withLeft&&rows.some(x=>x.agg)?html`<p class="small muted" style="margin:0 0 8px">Staff who have resigned are shown together in one row so the totals still match. Tick "With resigned staff" to list each person.</p>`:''}<div class="tw rep"><table><thead>
    ${G.length?html`<tr class="gh"><th colspan="${nb}"></th>${G.map(g=>html`<th colspan="3" class="c">${g.label}</th>`)}${na?html`<th colspan="${na}"></th>`:''}</tr>`:''}
    <tr>${R.cols.photo?html`<th>Photo</th>`:''}<th>Employee</th><th>Designation</th><th>Section</th>${R.cols.personal?html`<th>Joining</th><th>Mobile</th>`:''}${G.map(()=>html`<th class="r gs">Target</th><th class="r">Achieved</th><th class="r">Ach %</th>`)}${R.cols.sales?html`<th class="r gs">Invoices</th><th class="r">Avg bill</th><th class="r">UPT</th>`:''}${R.cols.bb?html`<th class="r">10K+</th>`:''}</tr></thead><tbody>
-   ${rows.map(({s,m,g,agg})=>html`<tr${agg?raw(' class="aggrow"'):''}>${R.cols.photo?html`<td>${agg?'':avatar(s)}</td>`:''}<td><b>${s.name}</b>${agg?'':html`<br><span class="muted small">${s.id}</span>`}</td><td>${s.designation}</td><td>${s.section}</td>${R.cols.personal?html`<td class="nowrap">${s.joining?dLabelY(s.joining):''}</td><td>${s.mobile||''}</td>`:''}${g.map(x=>html`<td class="r num gs">${fmt(x.target)}</td><td class="r num">${fmt(x.ach)}</td><td class="r num"><b>${pct(x.pct,1)}</b></td>`)}${R.cols.sales?html`<td class="r num gs">${m.inv}</td><td class="r num">${fmt(m.atv)}</td><td class="r num">${m.upt.toFixed(2)}</td>`:''}${R.cols.bb?html`<td class="r num">${m.big}</td>`:''}</tr>`)}</tbody>
+   ${rows.map(({s,m,g,agg})=>html`<tr${agg?raw(' class="aggrow"'):''}>${R.cols.photo?html`<td>${agg?'':avatar(s)}</td>`:''}<td><b>${s.name}</b>${agg?html`<br><button class="btn sm" data-act="repLeft">▸ <span>Show list</span></button>`:html`<br><span class="muted small">${s.id}</span>`}</td><td>${s.designation}</td><td>${s.section}</td>${R.cols.personal?html`<td class="nowrap">${s.joining?dLabelY(s.joining):''}</td><td>${s.mobile||''}</td>`:''}${g.map(x=>html`<td class="r num gs">${fmt(x.target)}</td><td class="r num">${fmt(x.ach)}</td><td class="r num"><b>${pct(x.pct,1)}</b></td>`)}${R.cols.sales?html`<td class="r num gs">${m.inv}</td><td class="r num">${fmt(m.atv)}</td><td class="r num">${m.upt.toFixed(2)}</td>`:''}${R.cols.bb?html`<td class="r num">${m.big}</td>`:''}</tr>`)}</tbody>
    ${rows.length>1?html`<tfoot><tr>${R.cols.photo?html`<td></td>`:''}<td>Total</td><td></td><td></td>${R.cols.personal?html`<td></td><td></td>`:''}${gt.map(t=>html`<td class="r num gs">${fmt(t.t)}</td><td class="r num">${fmt(t.a)}</td><td class="r num">${t.t?pct(t.a/t.t*100,1):'–'}</td>`)}${R.cols.sales?html`<td class="r num gs">${tot.i}</td><td class="r num">${tot.i?fmt(tot.a/tot.i):'–'}</td><td></td>`:''}${R.cols.bb?html`<td class="r num">${tot.b}</td>`:''}</tr></tfoot>`:''}</table></div></div>`;
 }
 /* one column list drives both Excel and PDF */

@@ -95,7 +95,12 @@ function rebuild(){
 }
 function staffList(){return Object.values(S.staff)}
 function activeOn(st,d){if(st.joining&&d<st.joining)return false;if(st.resign&&d>st.resign)return false;if(st.status==='Resigned'&&!st.resign)return false;return true}
-function isActiveNow(st){return st.status!=='Resigned'&&!(st.resign&&st.resign<S.asOf)}
+function isActiveNow(st){return st.status!=='Resigned'&&!(st.resign&&st.resign<todayISO())}
+/* staff who have left sit folded at the bottom of a list; nothing about them is deleted */
+const splitGone=(rows,st=x=>x.s)=>[rows.filter(x=>isActiveNow(st(x))),rows.filter(x=>!isActiveNow(st(x)))];
+const foldOpen=k=>!!(S.fold||(S.fold={}))[k];
+const foldBtn=(k,n)=>html`<button class="btn sm" data-act="fold" data-arg="${k}" aria-expanded="${String(foldOpen(k))}">${foldOpen(k)?'▾':'▸'} <span>Resigned staff</span> (${n})</button>`;
+const foldRow=(k,n,cols)=>html`<tr class="grp"><td colspan="${cols}">${foldBtn(k,n)}</td></tr>`;
 /* resigned on or before this day (the file's figures are kept for everyone else, new joiners included) */
 function leftBy(st,d){if(st.resign&&d>st.resign)return true;if(st.status==='Resigned'&&!st.resign)return true;return false}
 /* why an employee has no target on a day: 'join' (not joined yet), 'left' (resigned), 'off' (weekly day off) */

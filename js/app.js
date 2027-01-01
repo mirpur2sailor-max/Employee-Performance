@@ -237,6 +237,8 @@ const A={
   period(a){setPeriod(a)},
   tgtDays(){S.tgtDayOpen=!S.tgtDayOpen;schedule()},
   async dlDayShare(){S.busy='x';schedule();await guard(async()=>{const b=await buildDayShareXlsx(S.tgtMonth);await saveFile(`Day_wise_suggested_share_${S.tgtMonth}.xlsx`,b)});S.busy=null;schedule()},
+  fold(a){S.fold=S.fold||{};S.fold[a]=!S.fold[a];schedule()},
+  repLeft(){S.rep.withLeft=!S.rep.withLeft;schedule()},
   tgtLeft(){S.tgtShowLeft=!S.tgtShowLeft;schedule()},
   unToggle(){S.unOpen=!S.unOpen;schedule()},
   async delExpl(a){const x=S.explanations.find(e=>e.id===a);if(!x)return;
@@ -400,7 +402,7 @@ let restored=false;
 function restore(){if(restored)return;restored=true;try{const s=JSON.parse(ssGet('sess')||'null');if(s&&s.role==='admin'){S.role='admin'}else if(s&&s.role==='emp'){S.role='emp';S.empId=s.empId}}catch(e){}}
 
 /* tell an already open page that a newer version of the app has been uploaded */
-const APP_VER=15;
+const APP_VER=16;
 let newVerShown=false;
 async function checkVersion(){
   if(newVerShown)return;

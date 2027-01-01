@@ -76,7 +76,10 @@ function viewOverview(o={outlet:true,board:true}){
   const req=left>0?Math.max(0,fullT-mAch)/left:0;
   const td=outletMetrics(S.asOf,S.asOf);const nd=targetDay();
   const rows=staffList().map(s=>({s,m:empMetrics(s.id,from,to)})).filter(x=>x.m.target>0||x.m.ach>0).sort((a,b)=>(b.m.pct??-1)-(a.m.pct??-1));
-  const secs={};rows.forEach(x=>{const k=x.s.section||'OTHERS';const o=secs[k]||(secs[k]={t:0,a:0,n:0});o.t+=x.m.target;o.a+=x.m.ach;o.n++});
+  const secs={};rows.forEach(x=>{const k=x.s.section||'OTHERS';const o=secs[k]||(secs[k]={t:0,a:0,n:0});o.t+=x.m.target;o.a+=x.m.ach;if(isActiveNow(x.s))o.n++});
+  const [lbAct,lbGone]=splitGone(rows);
+  const lbRow=(x,i)=>html`<tr ${emp?raw(x.s.id===S.empId?'style="background:var(--accent-soft)"':''):raw(`data-act="profile" data-arg="${E(x.s.id)}" tabindex="0"`)}><td class="num">${i==null?'–':i+1}</td><td>${personCell(x.s)}</td><td>${x.s.section}</td><td class="r num">${short(x.m.target)}</td><td class="r num">${short(x.m.ach)}</td>
+   <td><div class="row" style="flex-wrap:nowrap"><div class="bar sp"><i class="${band(x.m.pct).k}" style="width:${Math.min(100,x.m.pct||0)}%"></i></div><b class="num small" style="min-width:44px;text-align:right">${pct(x.m.pct)}</b></div></td></tr>`;
   const known=rows.reduce((a,x)=>a+x.m.ach,0),unk=m.ach-known;
   const P=!emp&&S.view==='overview'?pendingCount():0;
   const T=!emp&&S.view==='overview'&&S.tasksLoaded?toReview().length:0;
@@ -100,28 +103,32 @@ function viewOverview(o={outlet:true,board:true}){
    ${unk>1&&!emp?html`<p class="small muted">Sales by staff not in the Team list: ${taka(unk)}.</p>`:''}</div></div>`:''}
   ${o.board?html`<div class="card"><div class="hd"><h3>Leaderboard</h3>${emp?'':html`<span class="muted small">Click a name to open the profile</span>`}</div>
    <div class="tw"><table><thead><tr><th>#</th><th>Employee</th><th>Section</th><th class="r">Target</th><th class="r">Achieved</th><th style="min-width:130px">Achievement</th></tr></thead><tbody>
-   ${rows.map((x,i)=>html`<tr ${emp?raw(x.s.id===S.empId?'style="background:var(--accent-soft)"':''):raw(`data-act="profile" data-arg="${E(x.s.id)}" tabindex="0"`)}><td class="num">${i+1}</td><td>${personCell(x.s)}</td><td>${x.s.section}</td><td class="r num">${short(x.m.target)}</td><td class="r num">${short(x.m.ach)}</td>
-   <td><div class="row" style="flex-wrap:nowrap"><div class="bar sp"><i class="${band(x.m.pct).k}" style="width:${Math.min(100,x.m.pct||0)}%"></i></div><b class="num small" style="min-width:44px;text-align:right">${pct(x.m.pct)}</b></div></td></tr>`)}</tbody></table></div></div>`:''}`;
+   ${lbAct.map((x,i)=>lbRow(x,i))}
+   ${!emp&&lbGone.length?html`${foldRow('board',lbGone.length,6)}${foldOpen('board')?lbGone.map(x=>lbRow(x,null)):''}`:''}</tbody></table></div></div>`:''}`;
 }
 
 /* ============ Team ============ */
 function viewTeam(){
   const f=S.filter;const {from,to}=S.period;
-  let list=staffList().filter(s=>(f.status==='all'||(f.status==='active'?isActiveNow(s):!isActiveNow(s)))&&(!f.section||s.section===f.section)&&(!f.q||(s.name+' '+s.id).toLowerCase().includes(f.q.toLowerCase())));
+  let list=staffList().filter(s=>(f.status!=='left'||!isActiveNow(s))&&(!f.section||s.section===f.section)&&(!f.q||(s.name+' '+s.id).toLowerCase().includes(f.q.toLowerCase())));
   const rows=list.map(s=>({s,m:empMetrics(s.id,from,to),t:empMetrics(s.id,S.asOf,S.asOf)}));
   const key=S.sort.k;const val=x=>key==='name'?x.s.name:key==='ach'?x.m.ach:key==='inv'?x.m.inv:key==='big'?x.m.big:(x.m.pct??-1);
   rows.sort((a,b)=>{const A=val(a),B=val(b);return (typeof A==='string'?A.localeCompare(B):A-B)*S.sort.dir*(key==='name'?1:-1)});
   const secs=[...new Set(staffList().map(s=>s.section).filter(Boolean))];
+  /* searching or filtering for resigned staff shows them straight away */
+  const folding=f.status!=='left'&&!f.q,[act,gone]=folding?splitGone(rows):[rows,[]];
+  const tr=({s,m,t})=>html`<tr data-act="profile" data-arg="${s.id}" tabindex="0"><td>${personCell(s)}</td><td>${s.section||''}${isActiveNow(s)?'':html` <span class="pill mute">Resigned</span>`}</td>
+   <td class="r num small">${short(t.target)} / ${short(t.ach)}</td><td class="r num">${short(m.target)}</td><td class="r num">${short(m.ach)}</td><td class="r num"><b>${pct(m.pct)}</b></td><td>${pillB(m.pct)}</td><td class="r num">${fmt(m.inv)}</td><td class="r num">${m.inv?fmt(m.atv):'–'}</td><td class="r num">${m.big}</td></tr>`;
   const th=(k,l,r)=>html`<th class="${r?'r':''}"><button class="chip" style="border:0;background:none;padding:0;font:inherit;text-transform:inherit;letter-spacing:inherit;color:inherit;cursor:pointer" data-act="sort" data-arg="${k}">${l}${S.sort.k===k?(S.sort.dir>0?' ↓':' ↑'):''}</button></th>`;
   return html`${periodBar()}
-  <div class="card"><div class="hd"><h3>Team · ${rows.length} people</h3>
+  <div class="card"><div class="hd"><h3>Team · ${act.length} people</h3>
    <div class="row"><input id="tq" placeholder="Search name or ID" value="${f.q}" style="width:180px">
    <select id="tsec" style="width:130px"><option value="">All sections</option>${secs.map(x=>html`<option ${f.section===x?'selected':''}>${x}</option>`)}</select>
-   <select id="tst" style="width:120px">${[['active','Active'],['left','Resigned'],['all','All']].map(([v,l])=>html`<option value="${v}" ${f.status===v?'selected':''}>${l}</option>`)}</select>
+   <select id="tst" style="width:120px">${[['active','Active'],['left','Resigned']].map(([v,l])=>html`<option value="${v}" ${f.status===v?'selected':''}>${l}</option>`)}</select>
    <button class="btn pri" data-act="addStaff">Add staff</button></div></div>
   <div class="tw"><table><thead><tr>${th('name','Employee')}<th>Section</th><th class="r">${lastDayLabel()} (T/A)</th><th class="r">Period target</th>${th('ach','Achieved',1)}${th('pct','Ach %',1)}<th>Grade</th>${th('inv','Invoices',1)}<th class="r">Avg bill</th>${th('big','10K+',1)}</tr></thead><tbody>
-  ${rows.map(({s,m,t})=>html`<tr data-act="profile" data-arg="${s.id}" tabindex="0"><td>${personCell(s)}</td><td>${s.section||''}${isActiveNow(s)?'':html` <span class="pill mute">Resigned</span>`}</td>
-   <td class="r num small">${short(t.target)} / ${short(t.ach)}</td><td class="r num">${short(m.target)}</td><td class="r num">${short(m.ach)}</td><td class="r num"><b>${pct(m.pct)}</b></td><td>${pillB(m.pct)}</td><td class="r num">${fmt(m.inv)}</td><td class="r num">${m.inv?fmt(m.atv):'–'}</td><td class="r num">${m.big}</td></tr>`)}
+  ${act.map(tr)}
+  ${gone.length?html`${foldRow('team',gone.length,10)}${foldOpen('team')?gone.map(tr):''}`:''}
   ${rows.length?'':html`<tr><td colspan="10"><div class="empty">No staff match this filter.</div></td></tr>`}</tbody></table></div></div>`;
 }
 
@@ -136,6 +143,7 @@ function viewTargets(){
   const W=S.draftW&&S.draftW.m===m?S.draftW.w:Object.assign({},latestW(t));
   const sug=Object.fromEntries(suggestWeights(m).map(r=>[r.id,r]));
   const list=staffList().filter(s=>W[s.id]>0||(sug[s.id]&&isActiveNow(s)&&activeOn(s,monthEnd(m)))).sort((a,b)=>(+W[b.id]||0)-(+W[a.id]||0));
+  const goneN=splitGone(list,s=>s)[1].length;list.sort((a,b)=>isActiveNow(b)-isActiveNow(a));
   const sumW=list.reduce((a,s)=>a+(+W[s.id]||0),0);const dt=outletMonthTarget(m);
   const prev=prevMonth(m);
   const draft=!!(S.draftW&&S.draftW.m===m);
@@ -147,7 +155,7 @@ function viewTargets(){
   const dayCells=s=>DS?dd.map(d=>{const v=DS.out[s.id]&&DS.out[s.id].pct[d];return v==null?offCell(s,`${m}-${pad(d)}`,'r small'):html`<td class="r num small" title="${taka(DS.out[s.id].amt[d])}">${v.toFixed(1)}</td>`}):'';
   const rowsHtml=list.map(s=>{const sg=sug[s.id];const mt=(calc[s.id]||[]).reduce((a,b)=>a+b,0);
     const ex=expMonths(s,m+'-01');
-    return html`<tr><td>${personCell(s)}</td><td>${s.section||''}</td><td class="r num">${ex<1?'<1 mo':ex.toFixed(0)+' mo'}</td>
+    return html`<tr${isActiveNow(s)||foldOpen('share')?'':raw(' hidden')}><td>${personCell(s)}</td><td>${s.section||''}</td><td class="r num">${ex<1?'<1 mo':ex.toFixed(0)+' mo'}</td>
     <td class="r num small" title="${sg?`Designation ${sg.base} × Section ${sg.sec} × Performance ${sg.perf.toFixed(2)} × Experience ${sg.exp}`:''}">${sg?sg.pct.toFixed(1)+'%':'–'}</td>
     <td class="r" style="width:96px"><input class="wi" data-emp="${s.id}" type="number" step="0.1" min="0" value="${W[s.id]||0}" style="text-align:right"></td>
     <td class="r num">${taka(mt)}</td><td class="r num small muted">${s.dayOff||'–'}</td>${dayCells(s)}</tr>`});
@@ -180,7 +188,7 @@ function viewTargets(){
    <div class="note ${Math.abs(sumW-100)<0.15?'':'warn'}" style="margin-bottom:10px">Shares total <b class="num" id="sumw">${sumW.toFixed(1)}%</b>${Math.abs(sumW-100)<0.15?' — complete.':' — the daily targets are still split fairly, but the total should be 100%.'}</div>
    <div class="row" style="margin-bottom:8px"><button class="btn sm" data-act="tgtDays" aria-expanded="${String(S.tgtDayOpen)}">${S.tgtDayOpen?'▾ Hide day-wise suggested share':'▸ Show day-wise suggested share'}</button><button class="btn sm" data-act="dlDayShare" ${S.busy?'disabled':''}>Download day-wise suggestion (Excel)</button>
     ${S.tgtDayOpen?html`<span class="small muted">Each day's share is split among the staff working that day, so every day adds up to 100%. Hover a cell to see the taka amount.</span>`:''}</div>
-   <div class="tw"><table class="${DS?'daysh':''}"><thead><tr><th>Employee</th><th>Section</th><th class="r">Experience</th><th class="r">Suggested</th><th class="r">Share %</th><th class="r">Month target</th><th class="r">Day off</th>${DS?dd.map(d=>{const iso=`${m}-${pad(d)}`;return html`<th class="r ${d===1?'gs':''}">${d}<br><span style="font-weight:400">${WD[dowOf(iso)].slice(0,2)}</span></th>`}):''}</tr></thead><tbody>${rowsHtml}</tbody>
+   <div class="tw"><table class="${DS?'daysh':''}"><thead><tr><th>Employee</th><th>Section</th><th class="r">Experience</th><th class="r">Suggested</th><th class="r">Share %</th><th class="r">Month target</th><th class="r">Day off</th>${DS?dd.map(d=>{const iso=`${m}-${pad(d)}`;return html`<th class="r ${d===1?'gs':''}">${d}<br><span style="font-weight:400">${WD[dowOf(iso)].slice(0,2)}</span></th>`}):''}</tr></thead><tbody>${rowsHtml.slice(0,list.length-goneN)}${goneN?foldRow('share',goneN,7+(DS?dn:0)):''}${rowsHtml.slice(list.length-goneN)}</tbody>
    ${DS?html`<tfoot><tr><td>Total</td><td></td><td></td><td class="r num small">${(list.reduce((a,s)=>a+(sug[s.id]?sug[s.id].pct:0),0)).toFixed(1)}%</td><td class="r num">${sumW.toFixed(1)}</td><td class="r num">${taka(list.reduce((a,s)=>a+(calc[s.id]||[]).reduce((x,y)=>x+y,0),0))}</td><td></td>${dd.map(d=>{const v=Object.values(DS.out).reduce((a,o)=>a+(o.pct[d]||0),0);return html`<td class="r num small">${v?v.toFixed(0)+'%':'–'}</td>`})}</tr></tfoot>`:''}</table></div></div>
   <div class="card"><div class="hd"><h3>3 · Day-by-day target per employee</h3><span class="muted small">Values in thousands (k)</span></div>${matrix}</div>`;
 }
@@ -242,11 +250,13 @@ function viewBig(only){
   const rows=staffList().filter(s=>!only||s.id===only).map(s=>{const m=empMetrics(s.id,from,to,S.bb.thr);return {s,m}}).filter(x=>only||x.m.inv>0||x.m.target>0).sort((a,b)=>b.m.sl[1]-a.m.sl[1]);
   const o=outletMetrics(from,to);
   const cell=(m,i)=>mode==='atleast'?m.sl[i]:m.sl[i]-(m.sl[i+1]||0);
+  const [act,gone]=only?[rows,[]]:splitGone(rows);
+  const bbRow=({s,m})=>html`<tr ${only?'':raw(`data-act="profile" data-arg="${E(s.id)}" tabindex="0"`)}><td>${personCell(s)}</td><td class="r num">${m.inv}</td><td class="r num" style="background:var(--accent-soft)"><b>${m.sl[1]}</b></td>${bands.map((b,i)=>html`<td class="r num">${cell(m,i)||html`<span class="muted">0</span>`}</td>`)}<td class="r num">${m.inv?pct(m.sl[1]/m.inv*100,1):'–'}</td></tr>`;
   return html`${periodBar()}
   <div class="card"><div class="hd"><div><h3>Big basket · invoices by bill size</h3><span class="muted small">A big basket is one invoice at or above the amount. Amounts use ${cfg().basis==='ex'?'sales ex-VAT':cfg().basis==='net'?'net sales incl. VAT':'gross sales'}.</span></div>
    <div class="row"><div class="pbar"><button class="chip ${mode==='atleast'?'on':''}" data-act="bbmode" data-arg="atleast">This amount or more</button><button class="chip ${mode==='band'?'on':''}" data-act="bbmode" data-arg="band">Exact bands</button></div></div></div>
   <div class="tw"><table><thead><tr><th>Employee</th><th class="r">Invoices</th><th class="r" style="background:var(--accent-soft)">Big basket (10K+)</th>${bands.map(b=>html`<th class="r">${mode==='atleast'?'≥ '+b.lo/1000+'K':b.l}</th>`)}<th class="r">10K+ share</th></tr></thead><tbody>
-   ${rows.map(({s,m})=>html`<tr ${only?'':raw(`data-act="profile" data-arg="${E(s.id)}" tabindex="0"`)}><td>${personCell(s)}</td><td class="r num">${m.inv}</td><td class="r num" style="background:var(--accent-soft)"><b>${m.sl[1]}</b></td>${bands.map((b,i)=>html`<td class="r num">${cell(m,i)||html`<span class="muted">0</span>`}</td>`)}<td class="r num">${m.inv?pct(m.sl[1]/m.inv*100,1):'–'}</td></tr>`)}</tbody>
+   ${act.map(bbRow)}${gone.length?html`${foldRow('bb',gone.length,bands.length+4)}${foldOpen('bb')?gone.map(bbRow):''}`:''}</tbody>
    ${showTot?html`<tfoot><tr><td>Outlet total</td><td class="r num">${o.inv}</td><td class="r num">${o.sl[1]}</td>${bands.map((b,i)=>html`<td class="r num">${cell(o,i)}</td>`)}<td class="r num">${o.inv?pct(o.sl[1]/o.inv*100,1):'–'}</td></tr></tfoot>`:''}</table></div></div>`;
 }
 

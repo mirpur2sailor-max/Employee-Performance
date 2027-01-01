@@ -106,8 +106,10 @@ function resultsFor(emp){
 function resultsAdmin(){
   if(S.lc.emp&&S.staff[S.lc.emp])return html`<div class="row"><button class="btn sm" data-act="lcEmp" data-arg="">← ${L('All employees','সব কর্মী')}</button><b>${S.staff[S.lc.emp].name}</b></div>${resultsFor(S.lc.emp)}`;
   const rows=trStaff().map(s=>({s,k:skillOf(s.id)})).sort((a,b)=>b.k.score-a.k.score||b.k.certs-a.k.certs);
+  const gone=staffList().filter(s=>!isActiveNow(s)&&attemptsOf(s.id).length).map(s=>({s,k:skillOf(s.id)}));
+  const tr=({s,k})=>html`<tr data-act="lcEmp" data-arg="${s.id}" tabindex="0"><td>${personCell(s)}</td><td><b class="num">${k.score}%</b></td><td>${k.level}</td><td class="r num">${k.certs}/${k.total}</td><td class="r num">${k.avg}%</td></tr>`;
   return html`<div class="card"><div class="hd"><h3>${L('Employee skill results','কর্মীদের দক্ষতার রেজাল্ট')}</h3><button class="btn sm" data-act="lcXlsx">Excel</button></div><div class="tw"><table><thead><tr><th>${L('Employee','কর্মী')}</th><th>${L('Skill score','দক্ষতা স্কোর')}</th><th>${L('Level','স্তর')}</th><th class="r">${L('Certificates','সার্টিফিকেট')}</th><th class="r">${L('Average','গড়')}</th></tr></thead><tbody>
-   ${rows.map(({s,k})=>html`<tr data-act="lcEmp" data-arg="${s.id}" tabindex="0"><td>${personCell(s)}</td><td><b class="num">${k.score}%</b></td><td>${k.level}</td><td class="r num">${k.certs}/${k.total}</td><td class="r num">${k.avg}%</td></tr>`)}</tbody></table></div></div>`;
+   ${rows.map(tr)}${gone.length?html`${foldRow('learn',gone.length,5)}${foldOpen('learn')?gone.map(tr):''}`:''}</tbody></table></div></div>`;
 }
 function noticeView(){
   const admin=isAdmin(),emp=S.empId,seen=((S.acks[emp]||{}).items)||{};

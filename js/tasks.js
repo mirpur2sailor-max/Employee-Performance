@@ -213,6 +213,9 @@ function scoreBar(){
    <span class="sp"></span><span class="muted small">${p.label} · ${p.days} days · sales data up to ${dLabelY(S.asOf)}</span></div></div>`;
 }
 const num1=v=>v==null?'–':v.toFixed(1);
+/* people who have left, for the days of the period they were still here */
+const goneScores=()=>{const p=scorePeriod();return staffList().filter(s=>!isActiveNow(s)&&s.resign&&s.resign>=p.a&&(!s.joining||s.joining<=p.b)).map(s=>scoreOf(s,p.a,p.b)).sort((x,y)=>(y.total??-1)-(x.total??-1))};
+function goneCard(){const g=goneScores();return g.length?html`<div class="card">${foldBtn('score',g.length)}${foldOpen('score')?html`<div style="margin-top:10px">${scoreTable(g,false)}</div>`:''}</div>`:''}
 const ranking=()=>{const p=scorePeriod();return activeStaff().map(s=>scoreOf(s,p.a,p.b)).sort((x,y)=>(y.total??-1)-(x.total??-1))};
 function scoreTable(rows,rank){
   const w=perfCfg().w;
@@ -226,7 +229,7 @@ function viewScoreAdmin(){
   const tab=S.scTab||'rank';let body;
   if(tab==='rank'){const rows=ranking(),best=rows[0];
     body=html`${scoreBar()}${best&&best.total!=null?html`<div class="note" style="border-left-color:var(--good);background:var(--good-soft)"><b>Best employee for this period: ${best.st.name}</b> · ${num1(best.total)} marks · Grade ${gradeOf(best.pct)}</div>`:''}
-    <div class="card"><div class="hd"><h3>Performance ranking</h3>${dlBtns()}</div>${scoreTable(rows,true)}${scoreNote()}</div>`}
+    <div class="card"><div class="hd"><h3>Performance ranking</h3>${dlBtns()}</div>${scoreTable(rows,true)}${scoreNote()}</div>${goneCard()}`}
   else{const d=S.attDate||todayISO(),list=activeStaff().filter(s=>!s.joining||s.joining<=d),R=S.attRange;
     const opts=v=>ATT.map(([k,l])=>html`<option value="${k}" ${v===k?'selected':''}>${l}</option>`);
     body=html`<div class="card"><div class="hd"><h3>Attendance for one day</h3><input type="date" id="at-date" value="${d}" max="${todayISO()}" style="width:170px"></div>

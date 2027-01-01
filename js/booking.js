@@ -5,7 +5,7 @@ const BK_OUTLETS=[
   ...['MIRPUR-SONY','JAMUNA FUTURE PARK','ADABOR','BASHUNDHARA CITY','DHANMONDI','KHILGAON','MIRPUR','UTTARA','WARI'].map(n=>({type:'ISD',name:n,phone:''})),
   ...["BARISHAL","BHOLA","CHATTOGRAM","COX'S BAZAR","CUMILLA","FENI","JASHORE","KHULNA","KUSHTIA","MYMENSINGH","NARAYANGANJ","NARSINGDI","RAJSHAHI","RANGPUR","SAVAR","SYLHET","FARIDPUR","PABNA","NOAKHALI","TANGAIL","E-COMMERCE","PMC"].map(n=>({type:'OSD',name:n,phone:''}))];
 const BK_DEFAULT={own:'MIRPUR-SONY',brand:'SAILOR · Epyllion Holdings Ltd',address:'Sony Cinema Bhabon, P-1, S-2, Mirpur, Dhaka-1216',phone:'+88 01713999006',
-  extra:'1st Floor: 01713999008 · Ground Floor: 01713656630',outlets:BK_OUTLETS,leadDays:4,pickupDays:3,startSl:225,target:10,basis:'all'};
+  extra:'1st Floor: 01713999008 · Ground Floor: 01713656630',outlets:BK_OUTLETS,leadDays:4,pickupDays:3,startSl:1,target:10,basis:'all'};
 Object.assign(S,{reqs:[],reqsLoaded:false,bkCfg:null,
   bk:{tab:'list',f:'open',q:'',mine:false,month:'',draft:null,note:'',date:'',source:'',invoice:'',sq:'',photo:{}},
   stk:{meta:null,v:null,idx:null,loading:false,err:''}});
